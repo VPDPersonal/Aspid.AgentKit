@@ -56,8 +56,10 @@ Call a skill by name, `/asp-pr`, or in plain words: "commit", "push", "open a PR
 ### Repository rules
 
 A repository can add its own rules for `asp-pr` in `.claude/asp-pr.md`: the scopes, the labels and a `Review loop`
-section that turns on the loop with a review bot. In the Claude Code desktop app, PR events wake the session during
-the loop. In other places, `asp-pr` waits up to 20 minutes for each bot verdict.
+section for the optional review workflow. Marking a PR ready does not authorize merging it.
+
+For Unity Editor visuals, `asp-pr` can attach files produced by `asp-unity-capture` or another capture tool.
+It does not require the separate `unity-capture` agent.
 
 ## License
 
