@@ -76,8 +76,10 @@ On `CLEAN`:
 
 - **Unrelated changes.** One `git add && git commit -- <paths>` per group in the same chain. One push at the end.
   One `check-length.sh` at the start takes the subjects of all groups.
-- **Untrack a file but keep it on disk.** Run `git rm --cached -- <file> && git commit -m …` with no `-- <paths>`.
-  With `-- <file>`, the commit adds the file back from disk.
+- **Untrack a file but keep it on disk.** Replace the add and commit steps with
+  `sh "${CLAUDE_SKILL_DIR}/scripts/untrack.sh" '<subject>' '<file>'` from the intended working directory.
+  The helper commits only the removal in a temporary index. Review any staged edits to the target before retrying.
+  Push only after it succeeds.
 - **Files in another repo** (outside cwd, a package with its own `.git`). The hint lines above do not cover it.
   1. Run `sh ${CLAUDE_SKILL_DIR}/scripts/ctx.sh <repo>`. Act on its hint lines.
   2. Run a separate chain with `git -C <repo>` in every git command. Do not use `cd`.
