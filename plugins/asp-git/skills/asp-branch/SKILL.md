@@ -1,34 +1,13 @@
 ---
 name: asp-branch
-description: Git branch naming convention. Use when creating a branch or choosing its name.
-when_to_use: "«создай ветку», «new branch», branching off main before a commit."
-effort: low
+description: Name, create or rename Git branches. Exclude switching and cleanup requests.
 ---
 
-# Branch naming
+Suggest a name unless a change was requested. Respect explicit names, assigned worktrees
+and project conventions, including release and stack exceptions.
 
-Use `<type>/<short-description>`, where `<type>` is the Conventional Commits type the commit or PR title will use:
+Default to a Conventional Commits type and a short English kebab-case purpose,
+e.g. `fix/handle-null-target`. Aim for 2–5 words and ≤40 characters without agent prefixes.
 
-- `feat/` — new functionality.
-- `fix/` — bug fixes.
-- `perf/` — performance improvements.
-- `refactor/` — restructuring without changing behavior.
-- `style/` — formatting only.
-- `docs/` — documentation.
-- `test/` — tests.
-- `build/` — build system and packaging.
-- `ci/` — CI workflows.
-- `chore/` — dependencies, tooling, and maintenance.
-- `revert/` — reverting a previous change.
-
-Description rules:
-
-- English, lowercase kebab-case, 2–5 words.
-- The whole name is 40 characters max.
-- Exactly one slash.
-- Describe the concrete change. Add the affected area only if the description alone does not show where the change is.
-- No author, agent or tool prefixes. No dates. No vague words such as `final` or `working`.
-
-Examples: `feat/generator-observable-properties`, `fix/handle-null-target`, `docs/update-installation`.
-
-`git branch -m` or `git switch -c` says the name exists? Add one word to the description and run again.
+Before writing, verify the worktree, starting ref and name availability.
+Preserve existing branches and edits. Confirm the resulting name.

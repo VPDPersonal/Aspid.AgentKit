@@ -17,7 +17,7 @@ Skills specific to a library live in the library's own repository.
 
 | Set | Skills |
 |---|---|
-| [git](#asp-git) | `asp-branch`, `asp-commit`, `asp-pr` |
+| [git](#asp-git) | `asp-branch`, `asp-branch-cleanup`, `asp-commit`, `asp-pr` |
 | [csharp](plugins/asp-csharp/skills) | `asp-csharp-style`, `asp-xmldoc` |
 | [readme](plugins/asp-readme/skills) | `asp-readme` |
 | [release](plugins/asp-release/skills) | `asp-release-verify`, `asp-release-posts` |
@@ -84,7 +84,8 @@ The settings in `.codex/config.toml` and `.claude/settings.json` contain an **ab
 Keep these settings local. For shared repositories prefer portable skills.
 Reading Codex settings requires Python 3.11+ or `tomli` on older Python.
 
-The installer only writes configuration. Open the client's plugin list to refresh and check discovery.
+The installer only writes configuration. In a trusted project, check the client's plugin list.
+If Codex lists a plugin as available but uninstalled, install it in the intended profile.
 If Claude Code has not registered the local marketplace, run
 `claude plugin marketplace add /path/to/Aspid.AgentKit --scope project` from the target project.
 Avoid installing the same set twice through plugins and copies.
@@ -110,26 +111,40 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 ## asp-git
 
-| Skill | What it does |
-|---|---|
-| `asp-branch` | Branch names: `<type>/<short-description>`. The other two skills load it |
-| `asp-commit` | Commits only the files of the current session and pushes them |
-| `asp-pr` | Draft PR with a short Why / What body; update, ready and merge |
+| Skill | Example | Behavior |
+|---|---|---|
+| [asp-branch](plugins/asp-git/skills/asp-branch/SKILL.md) | “Name a branch for this fix” | Suggests a name. Creates or renames only on request. |
+| [asp-commit](plugins/asp-git/skills/asp-commit/SKILL.md) | “Commit README.md” | Commits the selection and pushes by default. “Local only” skips the push. “Push” alone leaves edits untouched. |
+| [asp-pr](plugins/asp-git/skills/asp-pr/SKILL.md) | “Open a PR” | Defaults to a draft. Editing, marking ready, monitoring and merging are separate actions. |
+| [asp-branch-cleanup](plugins/asp-git/skills/asp-branch-cleanup/SKILL.md) | “Clean up merged branches” | Verifies merge evidence and worktrees. Defaults to local branches. |
 
-Call a skill by name, `/asp-pr`, or in plain words: "commit", "push", "open a PR".
+Use plain language or pick the skill from the client's list. For example, use `$asp-pr` in Codex
+or `/asp-pr` in Claude Code for portable copies. The plugin lists `asp-git:asp-pr` in Codex
+and `/asp-git:asp-pr` in Claude Code.
+Installing the set adds no Git hooks. A request to merge does not authorize branch cleanup.
 
-### Requirements
+### Pull requests
 
-- [GitHub CLI](https://cli.github.com) (`gh`) for `asp-pr`, version 2.99 or newer for screenshots in the PR body.
-- [gh-stack](https://github.com/github/gh-stack) and its skill for stacked pull requests.
+Use the host's PR tools or [GitHub CLI](https://cli.github.com) for GitHub operations.
+For CLI media uploads, check for `--attach`. Use [gh-stack](https://github.com/github/gh-stack)
+when the project uses that workflow.
 
-### Repository rules
+Follow the project template and any scopes, labels and review rules in `.claude/asp-pr.md`.
+[Write for reviewers](plugins/asp-git/skills/asp-pr/references/writing.md) with a short example
+or comparison when it helps. For Unity Editor visuals use `asp-unity-capture` directly when available.
+[Review the current head](plugins/asp-git/skills/asp-pr/references/review-loop.md) before an authorized merge.
 
-A repository can add its own rules for `asp-pr` in `.claude/asp-pr.md`: the scopes, the labels and a `Review loop`
-section for the optional review workflow. Marking a PR ready does not authorize merging it.
+### Local checks
 
-For Unity Editor visuals, `asp-pr` can attach files produced by `asp-unity-capture` or another capture tool.
-It does not require the separate `unity-capture` agent.
+Run the installer and Git tests without publishing anything. The Git fixtures use temporary repositories,
+local remotes and a simulated GitHub CLI. Check [routing and behavior](scripts/test-git-skills.md) separately.
+
+```sh
+python3 scripts/test-agentkit.py
+python3 scripts/test-commit.py
+python3 scripts/test-pr-context.py
+sh scripts/test-untrack.sh
+```
 
 ## License
 

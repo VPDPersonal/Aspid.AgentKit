@@ -10,9 +10,9 @@
     {
       "name": "asp-git",
       "source": "./plugins/asp-git",
-      "description": "Name Git branches, commit and push session changes, and create and update GitHub pull requests, mark them ready for review, or merge them.",
+      "description": "Name or clean up Git branches, commit selected changes, push existing commits, and open, edit, monitor, mark ready or merge GitHub PRs.",
       "category": "development",
-      "tags": ["git", "commit", "branch", "pull-request", "conventional-commits"]
+      "tags": ["git", "commit", "branch", "branch-cleanup", "pull-request", "conventional-commits"]
     },
     {
       "name": "asp-csharp",

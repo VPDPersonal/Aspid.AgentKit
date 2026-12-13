@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "asp-git",
-  "version": "0.1.0",
-  "description": "Name Git branches, commit and push session changes, and create and update GitHub pull requests, mark them ready for review, or merge them.",
+  "version": "0.2.0",
+  "description": "Name or clean up Git branches, commit selected changes, push existing commits, and open, edit, monitor, mark ready or merge GitHub PRs.",
   "license": "MIT"
 }

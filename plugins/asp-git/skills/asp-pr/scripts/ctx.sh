@@ -1,68 +1,102 @@
 #!/bin/sh
-# Collect context in the explicit worktree even when invoked from an installed skill.
-dir=$(cd "$(dirname "$0")" && pwd)
-if [ -n "${1:-}" ] && ! cd "$1"; then exit 1; fi
-if ! top=$(git rev-parse --show-toplevel 2>/dev/null); then
-  printf '%s\n' 'CTX unavailable: target is not a Git worktree' >&2
+# Read identity and base candidates for a new PR. Existing PR actions use the PR identifier.
+set -eu
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 4 ] || [ -z "$1" ]; then
+  printf '%s\n' 'Usage: ctx.sh <worktree> [<host/owner/repo> [<head-owner> [<base-branch>]]]' >&2
+  exit 2
+fi
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+if ! CDPATH='' cd -- "$1" || [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != true ]; then
+  printf '%s\n' 'Target is not a Git worktree.' >&2
   exit 1
 fi
-cd "$top" || exit 1
-cur=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')
-echo "CUR $cur"
-case "$cur" in
-  # A PR needs its own branch: a push from main or master goes straight to the base.
-  HEAD | main | master) echo "BRANCH new" ;;
-  # The app names worktree branches claude/<words>-<hex>; rename one before its first push.
-  # A cloud session pushes only to the branch it was given, so it keeps the name.
-  claude/*) [ "$CLAUDE_CODE_REMOTE" = true ] || git rev-parse -q --verify "refs/remotes/origin/$cur" >/dev/null \
-    || echo "BRANCH rename" ;;
+
+head_ref=$(git symbolic-ref --quiet HEAD) || head_ref=
+branch=${head_ref#refs/heads/}
+sha=$(git rev-parse --verify HEAD 2>/dev/null) || sha=
+printf 'HEAD %s %s\n' "${branch:-detached}" "${sha:-unborn}"
+
+repository=${2:-}
+head_owner=${3:-}
+base=${4:-}
+case "$head_owner" in
+  *[!a-zA-Z0-9_-]*) printf '%s\n' 'PR unknown invalid-head-owner'; exit 2 ;;
 esac
-# Uncommitted changes do not go into the PR.
-[ -n "$(git status --porcelain 2>/dev/null | head -n 1)" ] && echo "DIRTY"
-# gh needs -R when it runs outside the repo, e.g. from the folder of the attachments.
-echo "REPO $(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/]+/[^/]+)$#\1#')"
-# Distinguish an unavailable lookup from a branch with no PR.
-tmp=$(mktemp -d) || exit 1
-trap 'rm -rf "$tmp"' EXIT
-LC_ALL=C gh pr view --json number,state,title,isDraft,labels,baseRefName,body \
-  -q 'if .state == "OPEN" then "\(.number) draft=\(.isDraft) base=\(.baseRefName) labels=[\(.labels|map(.name)|join(","))] \(.title)\n--- body\n\(.body)"
-      elif .state == "MERGED" then "merged \(.number)" elif .state == "CLOSED" then "closed \(.number)" else empty end' \
-  >"$tmp/out" 2>"$tmp/error" &
-pr_pid=$!
-base_out=$(sh "$dir/detect-base.sh" 2>/dev/null || echo NONE)
-case "$cur" in main | master) base_out="BASE $cur" ;; esac
-if wait "$pr_pid"; then
-  pr=$(cat "$tmp/out")
-  [ -n "$pr" ] || pr=unknown
-elif [ "$cur" != HEAD ] && grep -Fxq "no pull requests found for branch \"$cur\"" "$tmp/error"; then
-  pr=none
+case "$repository" in
+  -*) printf '%s\n' 'REPO unknown invalid-repository'; exit 2 ;;
+esac
+
+source=explicit
+if [ -z "$base" ] && [ -n "$branch" ]; then
+  base=$(git config --get "branch.$branch.gh-merge-base") || base=
+  source=config
+fi
+if [ -n "$base" ] && ! git check-ref-format "refs/heads/$base"; then
+  printf 'BASE unknown invalid-%s\n' "$source"
+  exit 1
+fi
+
+export GH_PROMPT_DISABLED=1
+unresolved_base() {
+  if [ -n "$base" ]; then
+    printf 'BASE_CANDIDATE %s %s\n' "$base" "$source"
+  else
+    printf '%s\n' 'BASE unknown repository-unresolved'
+  fi
+}
+if ! command -v gh >/dev/null 2>&1; then
+  printf '%s\n' 'REPO unknown gh-unavailable' 'PR unknown gh-unavailable'
+  unresolved_base
+  exit 0
+fi
+if [ -n "$repository" ]; then
+  set -- "$repository"
 else
-  pr=unknown
+  set --
 fi
-printf 'PR %s\n' "$pr"
-# An open PR already has its base; detection matters only for a new one.
-pr_base=$(printf '%s\n' "$pr" | sed -n '1s/.* base=\([^ ]*\) .*/\1/p')
-[ -n "$pr_base" ] && base_out="BASE $pr_base"
-if [ "$base_out" = NONE ]; then
-  base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's@^origin/@@')
-  [ -n "$base" ] || base=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null)
-  base_out="BASE ${base:-main}"
+if ! metadata=$(gh repo view "$@" --json url,defaultBranchRef \
+  --jq '[.url, .defaultBranchRef.name] | map(select(. != null)) | join(" ")' 2>/dev/null); then
+  printf '%s\n' 'REPO unknown lookup-failed' 'PR unknown repository-unresolved'
+  unresolved_base
+  exit 0
 fi
-echo "$base_out"
-case "$base_out" in BASE*) base=${base_out#BASE } ;; *) base= ;; esac
+
+url=${metadata%% *}
+repository=${url#https://}
+case "$url:$repository" in
+  https://*:*/*/*) ;;
+  *) printf '%s\n' 'REPO unknown unexpected-url' 'PR unknown repository-unresolved'; exit 1 ;;
+esac
+host=${repository%%/*}
+owner_repo=${repository#*/}
+default=
+case "$metadata" in *" "*) default=${metadata#* } ;; esac
+
+printf 'REPO %s\n' "$repository"
+[ -z "$default" ] || printf 'DEFAULT_BRANCH %s\n' "$default"
+if [ -z "$base" ]; then
+  base=$default
+  source=default
+fi
 if [ -n "$base" ]; then
-  # Compare with the remote branch: the local one may be stale or missing.
-  ref=$base
-  git rev-parse -q --verify "refs/remotes/origin/$base" >/dev/null && ref="origin/$base"
-  n=$(git rev-list --count "$ref..HEAD" 2>/dev/null || echo 0)
-  echo "--- commits $ref..HEAD"; git log --oneline "$ref..HEAD" 2>/dev/null | head -20
-  [ "$n" -gt 20 ] && echo "... and $((n - 20)) more"
-  echo "--- diffstat";           git -c core.quotePath=false diff --stat "$ref...HEAD" 2>/dev/null | tail -30
-  echo "FILES $(git diff --name-only "$ref...HEAD" 2>/dev/null | wc -l | tr -d ' ')"
+  printf 'BASE_CANDIDATE %s %s\n' "$base" "$source"
+else
+  printf '%s\n' 'BASE unknown no-default'
 fi
-echo "--- template"
-# The first hit only: macOS matches both spellings to the same file.
-for t in .github/pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md pull_request_template.md \
-  docs/pull_request_template.md; do [ -f "$t" ] && { head -60 "$t"; break; }; done
-echo "--- repo rules"; cat .claude/asp-pr.md 2>/dev/null || echo none
-exit 0
+
+if [ -z "$branch" ] || [ -z "$sha" ]; then
+  printf '%s\n' 'PR unknown no-publishable-head'
+elif [ -z "$head_owner" ]; then
+  printf '%s\n' 'PR unknown head-owner-unspecified'
+elif matches=$(gh api --hostname "$host" --method GET --paginate "repos/$owner_repo/pulls" \
+  --raw-field "state=all" --raw-field "head=$head_owner:$branch" --raw-field "per_page=100" \
+  --jq '.[] | {number, state: (if .merged_at then "merged" else .state end), draft, url: .html_url, base: .base.ref, headRepo: .head.repo.full_name, headRef: .head.ref, headSha: .head.sha} | tojson' 2>/dev/null); then
+  if [ -n "$matches" ]; then
+    printf '%s\n' "$matches" | while IFS= read -r match; do printf 'PR %s\n' "$match"; done
+  else
+    printf '%s\n' 'PR none'
+  fi
+else
+  printf '%s\n' 'PR unknown lookup-failed'
+fi

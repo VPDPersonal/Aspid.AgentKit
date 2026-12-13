@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "asp-agentkit/scripts/asp-agentkit"
+GIT_SKILLS = {"asp-branch", "asp-branch-cleanup", "asp-commit", "asp-pr"}
 
 
 class AgentKit(unittest.TestCase):
@@ -41,13 +43,29 @@ class AgentKit(unittest.TestCase):
         self.run_cli("git", tool=tool)
         self.assertFalse((self.project / "skills-lock.json").exists())
         for folder in (self.shared, self.claude):
-            self.assertEqual({"asp-branch", "asp-commit", "asp-pr"}, set(os.listdir(folder)))
+            self.assertEqual(GIT_SKILLS, set(os.listdir(folder)))
             for skill in folder.iterdir():
                 self.assertFalse(skill.is_symlink())
                 self.assertTrue((skill / "SKILL.md").is_file())
             self.assertTrue((folder / "asp-pr/scripts/ctx.sh").is_file())
-        self.assertEqual(6, self.run_cli("git", "--check").count("current"))
-        self.assertEqual(6, self.run_cli("git").count("current"))
+        self.assertEqual(2 * len(GIT_SKILLS), self.run_cli("git", "--check").count("current"))
+        self.assertEqual(2 * len(GIT_SKILLS), self.run_cli("git").count("current"))
+
+    def test_git_helpers_in_portable_copies(self):
+        self.run_cli("git", "-a", "codex")
+        paths = [self.shared / skill / "scripts/check-length.sh" for skill in ("asp-commit", "asp-pr")]
+        self.assertEqual(paths[0].read_bytes(), paths[1].read_bytes())
+        for length, code in ((72, 0), (73, 1)):
+            result = subprocess.run(["sh", paths[0], "x" * length], capture_output=True)
+            self.assertEqual(code, result.returncode)
+        for skill in GIT_SKILLS:
+            folder = self.shared / skill
+            for file in [folder / "SKILL.md", *folder.glob("references/*.md")]:
+                for target in re.findall(r"(?<!!)\[[^]\n]*\]\(([^)]+)\)", file.read_text()):
+                    if "://" not in target and not target.startswith("#"):
+                        path = (file.parent / target.split("#")[0]).resolve()
+                        self.assertIn(folder, path.parents)
+                        self.assertTrue(path.is_file(), target)
 
     def test_setup_preserves_existing_tool(self):
         path = self.home / ".local/bin/asp-agentkit"
@@ -62,7 +80,7 @@ class AgentKit(unittest.TestCase):
         self.assertFalse(self.shared.exists())
         self.assertEqual(["asp-branch"], os.listdir(self.claude))
         self.run_cli("asp-git", "asp-branch", "-a", "cursor", "-a", "codex")
-        self.assertEqual(3, len(os.listdir(self.shared)))
+        self.assertEqual(GIT_SKILLS, set(os.listdir(self.shared)))
         self.assertEqual(["asp-branch"], os.listdir(self.claude))
         self.run_cli("git", "typo", status=2)
         self.assertEqual(["asp-branch"], os.listdir(self.claude))
@@ -119,12 +137,12 @@ class AgentKit(unittest.TestCase):
         original = json.dumps({"enabledPlugins": {"asp-git@aspid": True}})
         settings.write_text(original)
         self.assertIn("skipped", self.run_cli("git"))
-        self.assertEqual(3, len(os.listdir(self.shared)))
+        self.assertEqual(GIT_SKILLS, set(os.listdir(self.shared)))
         self.assertFalse(self.claude.exists())
         local = self.claude.parent / "settings.local.json"
         local.write_text(json.dumps({"enabledPlugins": {"asp-git@aspid": False}}))
         self.run_cli("git")
-        self.assertEqual(3, len(os.listdir(self.claude)))
+        self.assertEqual(GIT_SKILLS, set(os.listdir(self.claude)))
         self.assertEqual(original, settings.read_text())
 
     def test_only_listed_bundles_are_exposed(self):
@@ -164,7 +182,7 @@ class AgentKit(unittest.TestCase):
     def test_portable_agents_share_one_copy(self):
         self.run_cli("git", "csharp", "readme", "release", "-a", "antigravity", "-a", "antigravity-cli")
         self.assertFalse(self.claude.exists())
-        self.assertEqual(8, len(list(self.shared.glob("*/SKILL.md"))))
+        self.assertEqual(9, len(list(self.shared.glob("*/SKILL.md"))))
         self.assertTrue((self.shared / "asp-csharp-style/references/.editorconfig").is_file())
         self.assertTrue((self.shared / "asp-readme/scripts/check_readme.py").is_file())
         self.run_cli("git", "-a", "universal", "--check")
