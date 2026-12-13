@@ -1,0 +1,36 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "aspid",
+  "description": "Reusable development workflows for Codex, Claude Code and other Agent Skills clients.",
+  "owner": {
+    "name": "Vladislav Panin",
+    "email": "vpd.aspid@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "asp-git",
+      "source": "./plugins/asp-git",
+      "description": "Name Git branches, commit and push session changes, and create and update GitHub pull requests, mark them ready for review, or merge them.",
+      "category": "development",
+      "tags": ["git", "commit", "branch", "pull-request", "conventional-commits"]
+    },
+    {
+      "name": "asp-csharp",
+      "source": "./plugins/asp-csharp",
+      "description": "Apply Aspid C# conventions and write XML documentation for public APIs.",
+      "category": "development"
+    },
+    {
+      "name": "asp-readme",
+      "source": "./plugins/asp-readme",
+      "description": "Write and validate READMEs for libraries, tools, and products.",
+      "category": "development"
+    },
+    {
+      "name": "asp-release",
+      "source": "./plugins/asp-release",
+      "description": "Verify release provenance and availability, and draft release announcements.",
+      "category": "development"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "asp-csharp",
+  "version": "0.1.0",
+  "description": "Apply Aspid C# conventions and write XML documentation for public APIs.",
+  "license": "MIT"
+}

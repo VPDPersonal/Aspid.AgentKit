@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "asp-release",
+  "version": "0.1.0",
+  "description": "Verify release provenance and availability, and draft release announcements.",
+  "license": "MIT"
+}

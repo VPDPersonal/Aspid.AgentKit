@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Install portable Aspid.AgentKit skills in a project."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+SCRIPT = Path(__file__).resolve()
+SKILL = SCRIPT.parents[1]
+KIT = SKILL.parent
+SHARED = Path(".agents/skills")
+CLAUDE = Path(".claude/skills")
+AGENTS = dict.fromkeys(("antigravity", "antigravity-cli", "codex", "cursor", "gemini-cli", "github-copilot", "opencode", "universal"), SHARED)
+AGENTS["claude-code"] = CLAUDE
+LOCKS = ("skills-lock.json", ".skill-lock.json", ".agents/.skill-lock.json",
+         ".agents/skills/skills-lock.json", ".claude/skills/skills-lock.json")
+
+
+def catalog():
+    sets = {}
+    manifest = KIT / ".claude-plugin/marketplace.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    if data.get("name") != "aspid":
+        raise ValueError("expected the aspid marketplace")
+    for item in data["plugins"]:
+        name = item["name"]
+        if not re.fullmatch(r"asp-[a-z0-9-]+", name) or item["source"] != f"./plugins/{name}":
+            raise ValueError(f"unexpected plugin entry: {name}")
+        folder = KIT / "plugins" / name / "skills"
+        key = name.removeprefix("asp-")
+        entries = sorted(p.parent for p in folder.glob("*/SKILL.md"))
+        if not entries or key in sets or any(p.is_symlink() or KIT not in p.resolve().parents for p in entries):
+            raise ValueError(f"missing or duplicate skill set: {name}")
+        sets[key] = entries
+    if not sets:
+        raise ValueError("No skill sets found. Run the installer from an Aspid.AgentKit checkout.")
+    return sets
+
+
+def scopes(project):
+    for folder in (project, *project.parents):
+        if folder == Path.home():
+            break
+        yield folder
+        if (folder / ".git").exists():
+            break
+
+
+def pinned_names(folders):
+    names = set()
+    for folder in folders:
+        for filename in LOCKS:
+            lock = folder / filename
+            if not lock.exists() and not lock.is_symlink():
+                continue
+            data = json.loads(lock.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("skills"), dict):
+                raise ValueError(f"unsupported lock format: {lock}")
+            for key, entry in data["skills"].items():
+                names.add(key)
+                if isinstance(entry, dict) and isinstance(entry.get("skillName"), str):
+                    names.add(entry["skillName"])
+    return names
+
+
+def setup():
+    home = Path.home()
+    if SKILL.name in pinned_names([home]):
+        raise ValueError(f"{SKILL.name} is pinned")
+    links = {home / SHARED / SKILL.name: SKILL, home / ".local/bin/asp-agentkit": SCRIPT}
+    for link, source in links.items():
+        if link.is_symlink() and link.resolve() == source:
+            continue
+        if link.is_symlink() or link.exists():
+            raise ValueError(f"already in use: {link}")
+    for link, source in links.items():
+        if not link.is_symlink():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(source, target_is_directory=source.is_dir())
+        print(f"{link} -> {source}")
+
+
+def inventory(folder):
+    files = {}
+    for path in folder.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"unexpected link: {path}")
+        if path.is_dir() or path.name == ".DS_Store":
+            continue
+        if not path.is_file():
+            raise ValueError(f"unexpected file: {path}")
+        files[path.relative_to(folder)] = (path.read_bytes(), path.stat().st_mode & 0o111)
+    return files
+
+
+def destinations(root, agents):
+    paths = []
+    for directory in dict.fromkeys(AGENTS[a] for a in agents):
+        path = root / directory
+        if directory == CLAUDE and path.is_symlink() and path.resolve() == root / SHARED:
+            path = root / SHARED
+        for parent in (path.parent, path):
+            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                raise ValueError(f"unexpected skill directory: {parent}")
+        if path not in paths:
+            paths.append(path)
+    return paths
+
+
+def claude_plugins(folders):
+    plugins = {}
+    for folder in reversed(folders):
+        for filename in ("settings.json", "settings.local.json"):
+            path = folder / ".claude" / filename
+            if path.is_file():
+                settings = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(settings, dict) or not isinstance(settings.get("enabledPlugins", {}), dict):
+                    raise ValueError(f"review Claude settings: {path}")
+                plugins.update(settings.get("enabledPlugins", {}))
+    return {name.split("@")[0] for name, enabled in plugins.items() if enabled is True}
+
+
+def plan(root, agents, sources):
+    paths = destinations(root, agents)
+    folders = list(scopes(root))
+    pinned = pinned_names(folders)
+    plugins = claude_plugins(folders) if "claude-code" in agents else set()
+    if root / SHARED in paths and any((f / ".codex/config.toml").exists() for f in folders):
+        from project_plugins import check_shared_skills
+        check_shared_skills(folders, sources)
+    pending = []
+    for source in sources:
+        name = source.name
+        if name in pinned:
+            raise ValueError(f"{name} is pinned")
+        expected = inventory(source)
+        for path in paths:
+            plugin = source.parent.parent.name
+            if plugin in plugins and path == root / CLAUDE:
+                print(f"skipped  {name} (Claude plugin {plugin} configured)")
+                continue
+            target = path / name
+            shared = root / SHARED / name
+            if target.is_symlink():
+                if path != root / CLAUDE or target.resolve() != shared or not shared.is_dir():
+                    raise ValueError(f"unexpected link: {target}")
+                target = shared
+            if target.exists():
+                if not target.is_dir() or target.is_symlink() or inventory(target) != expected:
+                    raise ValueError(f"review existing files: {target}")
+                print(f"current  {path / name}")
+                continue
+            for parent in folders[1:]:
+                inherited = parent / path.relative_to(root) / name
+                if inherited.exists() or inherited.is_symlink():
+                    raise ValueError(f"review inherited skill: {inherited}")
+            pending.append((source, target))
+    return pending
+
+
+def install(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+        staged = Path(temp) / source.name
+        shutil.copytree(source, staged, ignore=shutil.ignore_patterns(".DS_Store"))
+        if inventory(staged) != inventory(source):
+            raise ValueError(f"copy verification failed: {source}")
+        if target.exists() or target.is_symlink():
+            raise ValueError(f"destination appeared: {target}")
+        staged.rename(target)
+    print(f"added    {target}")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="asp-agentkit", description=__doc__)
+    parser.add_argument("sets", nargs="*", help="one or more sets or individual skill names")
+    parser.add_argument("-C", "--project", type=Path, help="project directory (default: current directory)")
+    parser.add_argument("-a", "--agent", action="append", choices=sorted(AGENTS),
+                        help="repeat to select clients (default: codex and claude-code)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="show the local catalog")
+    mode.add_argument("--setup", action="store_true", help="link the personal setup skill and CLI to this checkout")
+    mode.add_argument("--check", action="store_true", help="read only, exit 1 for missing skills, 2 for conflicts")
+    parser.add_argument("--plugins", action="store_true",
+                        help="configure whole plugins for Codex or Claude Code with this checkout's absolute path")
+    args = parser.parse_args()
+    sets = catalog()
+    if args.setup or args.list or not args.sets:
+        if args.sets or args.project or args.agent or args.check or args.plugins:
+            parser.error("choose sets for a project, or use --list or --setup alone")
+        if args.setup:
+            setup()
+        else:
+            for key, entries in sets.items():
+                print(f"{key:16} {' '.join(item.name for item in entries)}")
+        return 0
+
+    choices = {}
+    for key, entries in sets.items():
+        choices[key] = choices[entries[0].parent.parent.name] = entries
+        for entry in entries:
+            choices[entry.name] = [entry]
+    sources = {}
+    for name in args.sets:
+        if name not in choices:
+            parser.error(f"unknown selection: {name}. Run asp-agentkit --list")
+        for source in choices[name]:
+            sources[source.name] = source
+    root = (args.project or Path.cwd()).expanduser().resolve(strict=True)
+    if not root.is_dir() or root in (Path.home(), Path(root.anchor), KIT) or KIT in root.parents:
+        parser.error("choose a project directory outside AgentKit")
+    agents = args.agent or ["codex", "claude-code"]
+    if args.plugins:
+        from project_plugins import plan_plugins, write_config
+        for entries in sets.values():
+            selected = [source in sources.values() for source in entries]
+            if any(selected) and not all(selected):
+                parser.error(f"--plugins requires the full {entries[0].parent.parent.name} set")
+        folders = list(scopes(root))
+        pinned = pinned_names(folders).intersection(sources)
+        if pinned:
+            raise ValueError("pinned skills: " + ", ".join(sorted(pinned)))
+        changes = plan_plugins(root, KIT, agents, sources.values(), folders)
+        if changes:
+            print(f"Local plugin source: {KIT} (machine-specific path)")
+        for path, before, updated in changes:
+            if args.check:
+                print(f"missing  {path}")
+            else:
+                write_config(path, before, updated)
+        return int(args.check and bool(changes))
+    pending = plan(root, agents, sources.values())
+    for source, target in pending:
+        if args.check:
+            print(f"missing  {target}")
+        else:
+            install(source, target)
+    return int(args.check and bool(pending))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"asp-agentkit: {error}", file=sys.stderr)
+        sys.exit(2)
