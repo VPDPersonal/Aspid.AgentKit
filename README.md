@@ -4,7 +4,7 @@
 
 The [Agent Skills](https://agentskills.io) I use to develop my projects
 
-<sub>Claude Code · Codex · Cursor · Gemini CLI · GitHub Copilot · other agents</sub>
+<sub>Antigravity · Claude Code · Codex · Cursor · Gemini CLI · GitHub Copilot · other agents</sub>
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-blue)](https://agentskills.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -13,30 +13,100 @@ The [Agent Skills](https://agentskills.io) I use to develop my projects
 
 ## Sets
 
-| Set | What it does |
+Skills specific to a library live in the library's own repository.
+
+| Set | Skills |
 |---|---|
-| [asp-git](#asp-git) | Branches, commits and pull requests in the style of my repositories |
+| [git](#asp-git) | `asp-branch`, `asp-commit`, `asp-pr` |
+| [csharp](plugins/asp-csharp/skills) | `asp-csharp-style`, `asp-xmldoc` |
+| [readme](plugins/asp-readme/skills) | `asp-readme` |
+| [release](plugins/asp-release/skills) | `asp-release-verify`, `asp-release-posts` |
 
 ## Install
 
-Each set installs on its own, with [`npx skills`](https://github.com/vercel-labs/skills).
+### From GitHub
 
-### Into a repository
-
-```sh
-npx skills add VPDPersonal/Aspid.AgentKit/asp-git --copy
-```
-
-Commit the copies: every clone and every worktree then has the skills, with no install step. To update, run the
-command again and commit the result. Add `-a claude-code` to copy the skills only for Claude Code.
-
-### For all your projects
+Install one set from the repository root with [skills](https://github.com/vercel-labs/skills).
+Replace `asp-git` with `asp-csharp`, `asp-readme` or `asp-release` to select another set.
 
 ```sh
-npx skills add VPDPersonal/Aspid.AgentKit/asp-git -g
+npx skills add VPDPersonal/Aspid.AgentKit/plugins/asp-git --copy
 ```
 
-To update, run `npx skills update`.
+The old `asp-git` directory is a compatibility symlink for local checkouts that support symlinks.
+Use `plugins/asp-git` for new installs. Add `-g` for personal installation.
+Use `npx skills update` for these installations. AgentKit preserves pinned skills.
+
+### From a local checkout
+
+Run once at the root of this checkout on macOS or Linux with Python 3.9 or newer.
+
+```sh
+./asp-agentkit/scripts/asp-agentkit --setup
+```
+
+This links the command in `~/.local/bin` and the [setup skill](asp-agentkit/SKILL.md) in `~/.agents/skills`
+to this checkout. Keep it in place and include `~/.local/bin` in your `PATH`.
+Run the following commands from your target project or pass `-C /path/to/project`.
+
+### Portable project skills
+
+```sh
+asp-agentkit --list
+asp-agentkit git readme --check
+asp-agentkit git readme
+asp-agentkit -a antigravity csharp
+```
+
+By default the installer copies whole skill folders to `.agents/skills` and `.claude/skills`.
+Commit the copies to share them with the team. Choose a single skill with `asp-agentkit asp-branch`.
+Repeat `-a` to select multiple clients.
+
+| Project directory | Agent IDs for `-a` |
+|---|---|
+| `.agents/skills` | `antigravity`, `antigravity-cli`, `codex`, `cursor`, `gemini-cli`, `github-copilot`, `opencode`, `universal` |
+| `.claude/skills` | `claude-code` |
+
+Clients using the same directory see the same files. Use `universal` for other clients that read `.agents/skills`.
+The installer copies local changes too. It skips separate copies supplied by an enabled Claude plugin.
+It stops on pinned or modified skills. Repeating the command adds only missing items.
+
+### Local project plugins
+
+```sh
+asp-agentkit --plugins git csharp --check
+asp-agentkit --plugins git csharp
+```
+
+This configures the [local marketplace](.claude-plugin/marketplace.json) for Codex and Claude Code.
+Use `-a codex` or `-a claude-code` to target only one. Use complete sets in a trusted project.
+The settings in `.codex/config.toml` and `.claude/settings.json` contain an **absolute path to this checkout**.
+Keep these settings local. For shared repositories prefer portable skills.
+Reading Codex settings requires Python 3.11+ or `tomli` on older Python.
+
+The installer only writes configuration. Open the client's plugin list to refresh and check discovery.
+If Claude Code has not registered the local marketplace, run
+`claude plugin marketplace add /path/to/Aspid.AgentKit --scope project` from the target project.
+Avoid installing the same set twice through plugins and copies.
+
+For [Antigravity](https://antigravity.google/docs/skills/), use `-a antigravity` for a project.
+For a personal plugin across projects, run `agy plugin install ./plugins/asp-git` from AgentKit.
+
+### OpenAI Dot
+
+[Connect this computer](https://learn.chatgpt.com/docs/dots/computers-and-apps) in the ChatGPT desktop app.
+Keep ChatGPT open and the computer online. Try “Use asp-agentkit on my Mac to install Git and README
+in /path/to/project for Antigravity and Claude Code. Verify the result.”
+
+### Verification
+
+`--check` leaves the project untouched. Exit 0 means no changes needed, 1 means missing items,
+and 2 means a conflict or error. Check plugin loading separately.
+Run `python3 scripts/test-agentkit.py` to test the installer in isolated projects.
+
+Each [marketplace](.claude-plugin/marketplace.json) entry points to one folder under `plugins/`.
+Keep the shared skills in `skills/` alongside the Agent Plugins manifest `plugin.json`
+and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 ## asp-git
 

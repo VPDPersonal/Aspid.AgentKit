@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aspid AgentKit"
+  short_description: "Choose and install Aspid skills in a project"
+  default_prompt: "Use $asp-agentkit to check which Aspid skills fit this project."

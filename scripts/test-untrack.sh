@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check the commit, the real index and the working copy without using a remote.
 set -eu
-helper=$(CDPATH='' cd -- "$(dirname "$0")/../asp-git/skills/asp-commit/scripts" && pwd)/untrack.sh
+helper=$(CDPATH='' cd -- "$(dirname "$0")/../plugins/asp-git/skills/asp-commit/scripts" && pwd)/untrack.sh
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE

@@ -1,0 +1,9 @@
+{
+  "name": "asp-csharp",
+  "description": "Apply Aspid C# conventions and write XML documentation for public APIs.",
+  "license": "MIT",
+  "version": "0.1.0",
+  "author": {
+    "name": "Vladislav Panin"
+  }
+}

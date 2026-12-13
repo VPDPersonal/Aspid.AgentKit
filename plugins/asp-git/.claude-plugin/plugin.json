@@ -1,0 +1,13 @@
+{
+  "name": "asp-git",
+  "version": "0.1.0",
+  "description": "Name Git branches, commit and push session changes, and create and update GitHub pull requests, mark them ready for review, or merge them.",
+  "author": {
+    "name": "Vladislav Panin",
+    "email": "vpd.aspid@gmail.com"
+  },
+  "homepage": "https://github.com/VPDPersonal/Aspid.AgentKit#asp-git",
+  "repository": "https://github.com/VPDPersonal/Aspid.AgentKit",
+  "license": "MIT",
+  "keywords": ["git", "commit", "branch", "pull-request", "conventional-commits"]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aspid C# style"
+  short_description: "Write and review C# and Unity code in Aspid style"
+  default_prompt: "Use $asp-csharp-style to write or review this C# code."

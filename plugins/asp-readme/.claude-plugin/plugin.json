@@ -1,0 +1,9 @@
+{
+  "name": "asp-readme",
+  "description": "Write and validate READMEs for libraries, tools, and products.",
+  "license": "MIT",
+  "version": "0.1.0",
+  "author": {
+    "name": "Vladislav Panin"
+  }
+}
