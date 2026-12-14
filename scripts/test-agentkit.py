@@ -100,7 +100,7 @@ class AgentKit(unittest.TestCase):
         self.run_cli("asp-branch", "-a", "claude-code")
         self.assertFalse(self.shared.exists())
         self.assertEqual(["asp-branch"], os.listdir(self.claude))
-        self.assertTrue((self.claude / "asp-branch/references/conventions.md").is_file())
+        self.assertTrue((self.claude / "asp-branch/SKILL.md").is_file())
         self.run_cli("asp-git", "asp-branch", "-a", "cursor", "-a", "codex")
         self.assertEqual(GIT_SKILLS, set(os.listdir(self.shared)))
         self.assertEqual(["asp-branch"], os.listdir(self.claude))

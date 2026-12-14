@@ -138,11 +138,9 @@ Installing the set adds no Git hooks. A request to merge does not authorize bran
 
 ### Branch names
 
-When a new branch needs a name, `asp-branch` reuses project rules. If none are documented,
-it looks at [recent merged PRs and existing branches](plugins/asp-git/skills/asp-branch/references/conventions.md).
-It asks when conventions conflict and falls back to names like `fix/handle-null-target`
-when evidence is sparse. It can offer to record an inferred convention in the project guide
-or `AGENTS.md`. Writing it requires approval.
+`asp-branch` follows project rules or infers a pattern from merged PRs and existing branches.
+It asks when conventions conflict. With little evidence, it defaults to names like `fix/handle-null-target`.
+It records conventions in the project guide or `AGENTS.md` only with approval.
 
 ### Pull requests
 
