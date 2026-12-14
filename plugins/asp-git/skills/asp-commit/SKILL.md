@@ -18,7 +18,8 @@ or detached HEAD, create `type/short-purpose` unless directed otherwise.
 Explicit paths or hunks narrow scope. Otherwise include session changes and related Unity
 asset and folder `.meta` files. Leave unrelated edits alone. Check staged and unstaged
 content for overlap and secrets. Use `git --literal-pathspecs` for whole files.
-See [exceptions](references/exceptions.md) for mixed edits, untracking, nested repos or failures.
+See [exceptions](references/exceptions.md) for mixed edits, deletions, renames, untracking,
+nested repos or failures.
 
 Write an English imperative Conventional Commit with optional project scope, ≤72 characters
 and no final period. Batch safe steps. Respect hooks. Never publish secrets.

@@ -35,7 +35,17 @@ trap 'rm -rf -- "$temp_dir"' EXIT
   export GIT_INDEX_FILE="$temp_dir/index"
   git read-tree "$base"
   git --literal-pathspecs rm --quiet --cached -- "$2"
-  git commit -m "$1"
+  # Check once on all Git versions and again inside commit on Git with config-based hooks.
+  export ASPID_UNTRACK_BASE="$base"
+  guard=$(cat <<'CHECK'
+if [ "$(git rev-parse --verify HEAD)" != "$ASPID_UNTRACK_BASE" ]; then
+  echo 'HEAD changed before commit. Recheck the worktree.' >&2
+  exit 1
+fi
+CHECK
+  )
+  sh -c "$guard"
+  git -c "hook.asp-untrack-$$.event=pre-commit" -c "hook.asp-untrack-$$.command=$guard" commit -m "$1"
 )
 
 commit=$(git rev-parse HEAD)

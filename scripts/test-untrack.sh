@@ -5,7 +5,7 @@ helper=$(CDPATH='' cd -- "$(dirname "$0")/../plugins/asp-git/skills/asp-commit/s
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR
-export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export HOME="$tmp" XDG_CONFIG_HOME="$tmp/config" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 git init -q "$tmp/repo"
 cd "$tmp/repo"
 git config user.name Test
@@ -142,4 +142,47 @@ grep -Fq "Commit $new created." "$tmp/log"
 [ "$(git show :target)" = tracked ]
 [ "$(cat target)" = tracked ]
 rm -- "$(git rev-parse --git-path index).lock"
+
+# Advance the real branch after the helper takes its snapshot.
+git init -q "$tmp/race"
+cd "$tmp/race"
+git config user.name Test
+git config user.email test@example.invalid
+echo keep > target
+echo before > other
+git add -- target other
+git commit -qm initial
+cat >"$tmp/bin/git" <<'WRAPPER'
+#!/bin/sh
+set -eu
+case " $* " in
+  *" $RACE_AT "*)
+    if [ -n "${GIT_INDEX_FILE:-}" ]; then
+      (
+        unset GIT_INDEX_FILE
+        echo "$RACE_AT" > other
+        "$ASPGIT_TEST_GIT" commit -qm concurrent -- other
+        "$ASPGIT_TEST_GIT" rev-parse HEAD > "$RACE_TIP"
+      )
+    fi
+    ;;
+esac
+exec "$ASPGIT_TEST_GIT" "$@"
+WRAPPER
+export RACE_TIP="$tmp/concurrent"
+for step in read-tree commit; do
+  # Older Git versions can only check immediately before starting git commit.
+  if [ "$step" = commit ] && ! git -c hook.probe.event=pre-commit -c hook.probe.command=true \
+    hook list pre-commit >/dev/null 2>&1; then continue; fi
+  rm -f "$RACE_TIP"
+  if PATH="$tmp/bin:$PATH" RACE_AT="$step" sh "$helper" 'test: untrack' target >"$tmp/log" 2>&1; then
+    echo "Untracking overwrote a concurrent commit at $step" >&2
+    exit 1
+  fi
+  grep -Fq 'HEAD changed' "$tmp/log"
+  [ "$(git rev-parse HEAD)" = "$(cat "$RACE_TIP")" ]
+  [ "$(git show HEAD:other)" = "$step" ]
+  [ "$(git show HEAD:target)" = keep ]
+  git diff --quiet HEAD
+done
 echo 'Untracking checks passed.'

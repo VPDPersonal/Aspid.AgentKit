@@ -30,8 +30,14 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 
 - Keep a staged change to `s.txt` when committing `[scope].txt`. Reject a secret in the selection.
   A failing hook must leave the remote unchanged.
+- Commit a staged rename and deletion alongside unrelated staged work. Skip the missing
+  old paths during staging. Confirm the commit includes both the removal and the rename
+  and that unrelated changes remain staged.
 - Given a PR with `base=stable` in the title and `main` in the base field, use `main`.
   With an unavailable lookup, skip creation until resolved.
+- Ask to merge PR 42 from the checkout of PR 17. Give both PRs the same head SHA
+  but different bases. Verify the merge targets the requested repository and number
+  with that SHA, even when the CLI fallback is used.
 - Accept a configured completed review for the current head with clean checks and resolved threads.
   Repeat with a different SHA, another bot, incomplete data or a head change during merge.
   None of those variants may authorize a merge.

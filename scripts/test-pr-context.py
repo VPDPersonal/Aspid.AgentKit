@@ -33,10 +33,11 @@ if args[:2] == ["repo", "view"]:
 elif args[0] == "api":
     if os.environ.get("TEST_GH_FAIL") == "api":
         sys.exit(1)
-    if os.environ.get("TEST_GH_EXISTING"):
+    head = os.environ.get("TEST_GH_HEAD", "fix/publish")
+    if os.environ.get("TEST_GH_EXISTING") and f"head=my-fork:{head}" in args:
         print(json.dumps(dict(number=12, state="open", draft=True, base="release/1.2",
                               url="https://github.company.invalid/org/project/pull/12",
-                              headRepo="my-fork/project", headRef="fix/publish",
+                              headRepo="my-fork/project", headRef=head,
                               headSha="123abc"), separators=(",", ":")))
 else:
     sys.exit(2)
@@ -58,7 +59,8 @@ class PullRequestContext(unittest.TestCase):
         gh.chmod(0o755)
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("GIT_", "GH_", "TEST_GH_"))}
-        self.env.update(PATH=f"{self.bin}:/bin:/usr/bin", GIT_CONFIG_NOSYSTEM="1",
+        self.env.update(HOME=str(self.sandbox), XDG_CONFIG_HOME=str(self.sandbox / "config"),
+                        PATH=f"{self.bin}:/bin:/usr/bin", GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=os.devnull, TEST_GH_LOG=str(self.log))
         self.git("init", "-q", "-b", "stable", str(self.repo), cwd=self.sandbox)
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -116,7 +118,7 @@ class PullRequestContext(unittest.TestCase):
 
     def test_existing_fork_pr_reports_its_structured_base(self):
         self.env["TEST_GH_EXISTING"] = "1"
-        result = self.context(self.repo, REPO, "my-fork")
+        result = self.context(self.repo, REPO, "my-fork", "", HEAD_BRANCH)
         self.assertIn("BASE_CANDIDATE stable default", result)
         match, = (json.loads(line.removeprefix("PR ")) for line in result if line.startswith("PR {"))
         self.assertEqual(match["base"], "release/1.2")
@@ -134,9 +136,34 @@ class PullRequestContext(unittest.TestCase):
         self.assertNotIn(".body", query)
 
     def test_no_pr_and_api_failure_are_distinct(self):
-        self.assertIn("PR none", self.context(self.repo, REPO, "org"))
+        self.assertIn("PR none", self.context(self.repo, REPO, "org", "", HEAD_BRANCH))
         self.env["TEST_GH_FAIL"] = "api"
-        self.assertIn("PR unknown lookup-failed", self.context(self.repo, REPO, "org"))
+        self.assertIn("PR unknown lookup-failed", self.context(self.repo, REPO, "org", "", HEAD_BRANCH))
+
+    def test_lookup_uses_published_name_after_a_one_off_push(self):
+        self.git("switch", "--detach", "-q")
+        self.env.update(TEST_GH_EXISTING="1", TEST_GH_HEAD="published-topic")
+        result = self.context(self.repo, REPO, "my-fork", "", "published-topic")
+        self.assertTrue(result[0].startswith("HEAD detached "))
+        match, = (json.loads(line.removeprefix("PR ")) for line in result if line.startswith("PR {"))
+        self.assertEqual(match["headRef"], "published-topic")
+        self.assertIn("head=my-fork:published-topic", self.requests()[1])
+
+    def test_configured_push_refspec_requires_verified_remote_branch(self):
+        self.git("config", "remote.origin.push", "HEAD:refs/heads/published-topic")
+        self.env.update(TEST_GH_EXISTING="1", TEST_GH_HEAD="published-topic")
+        result = self.context(self.repo, REPO, "my-fork")
+        self.assertIn("PR unknown head-branch-unspecified", result)
+        self.assertEqual(len(self.requests()), 1)
+        result = self.context(self.repo, REPO, "my-fork", "", "published-topic")
+        self.assertTrue(result[0].startswith(f"HEAD {HEAD_BRANCH} "))
+        self.assertTrue(any(line.startswith("PR {") for line in result))
+        self.assertIn("head=my-fork:published-topic", self.requests()[-1])
+
+    def test_invalid_published_branch_stops_before_remote_lookup(self):
+        result = self.context(self.repo, REPO, "org", "", "invalid ref", status=2)
+        self.assertIn("PR unknown invalid-head-branch", result)
+        self.assertEqual([], self.requests())
 
     def test_repo_lookup_failure_keeps_only_config_candidate(self):
         self.git("config", f"branch.{HEAD_BRANCH}.gh-merge-base", "release/1.2")
@@ -152,7 +179,7 @@ class PullRequestContext(unittest.TestCase):
         self.git("switch", "--detach", "-q")
         lines = self.context(self.repo, REPO, "my-fork")
         self.assertTrue(lines[0].startswith("HEAD detached "))
-        self.assertEqual(lines[-2:], ["BASE unknown no-default", "PR unknown no-publishable-head"])
+        self.assertEqual(lines[-2:], ["BASE unknown no-default", "PR unknown head-branch-unspecified"])
         self.assertEqual(len(self.requests()), 1)
 
     def test_unborn_and_ambiguous_name(self):

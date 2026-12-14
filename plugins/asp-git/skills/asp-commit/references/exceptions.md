@@ -9,11 +9,14 @@ Explain non-obvious decisions in the body and preserve required attribution.
 - Check both diffs against the task's starting state, including previously staged edits.
   Expand collapsed untracked directories only where relevant. Never include credentials,
   private keys or local secrets. Inspect suspicious files without printing secret values.
-- For whole files, pass the same explicit paths to `git --literal-pathspecs add -- …`
-  and `git --literal-pathspecs commit -m "$subject" -- …`. Include both sides of a rename.
-  For machine parsing use NUL-delimited status. Shell quoting alone leaves Git wildcards active.
-- Path commits take the working copy. If the exact selection is already the entire index,
-  commit without paths. A staged deletion with a file still on disk must stay a deletion.
+- For whole files use `git --literal-pathspecs` with explicit paths after `--`.
+  Stage only paths that need updating. Skip already staged deletions and the old side of
+  staged renames in `git add`. Use NUL-delimited status for machine parsing.
+- If the index contains exactly the requested changes, commit without paths.
+  Otherwise a path commit takes the working copy. Include deleted paths and both sides
+  of a rename in `git commit` when the old paths are absent from disk.
+  For a staged deletion still on disk, keep the index version. Isolate that deletion
+  in a temporary index if unrelated changes are staged.
 - For mixed hunks, isolate the desired patch in a temporary index based on HEAD.
   Before committing, verify the staged diff and how the real index will be reconciled.
   Apply only selected changes missing from the real index, keeping unrelated hunks staged.

@@ -7,13 +7,16 @@ Create a topic branch before publishing work from a default branch or detached H
 Keep assigned branches. For forks, qualify the head with the fork owner.
 
 For the optional CLI lookup, set `skill_dir` to this skill's absolute directory.
-Pass the worktree, destination (`host/owner/repo`) and source owner.
-Leave `base` empty unless overriding the candidate.
+Pass the worktree, destination (`host/owner/repo`), source owner and published branch
+name without the `refs/heads/` prefix. Leave the base argument empty to use the candidate.
 
 ```sh
-sh "$skill_dir/scripts/ctx.sh" "$worktree" "$repo" "$head_owner" "$base"
+sh "$skill_dir/scripts/ctx.sh" "$worktree" "$repo" "$head_owner" "" "$published_branch"
 ```
 
+- Confirm the branch on the source remote using the push result or the resolved push
+  refspec. The local branch may have a different name, and several remote branches may
+  point at the same commit. Without the branch name, the helper returns `PR unknown`.
 - Check matches by source repository and ref. An open PR has its own verified base.
   Avoid duplicates after a partial failure. Reuse closed or merged branches only on request.
   Resolve `unknown` before writing. It does not mean no PR exists.

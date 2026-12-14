@@ -2,8 +2,8 @@
 # Read identity and base candidates for a new PR. Existing PR actions use the PR identifier.
 set -eu
 
-if [ "$#" -lt 1 ] || [ "$#" -gt 4 ] || [ -z "$1" ]; then
-  printf '%s\n' 'Usage: ctx.sh <worktree> [<host/owner/repo> [<head-owner> [<base-branch>]]]' >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 5 ] || [ -z "$1" ]; then
+  printf '%s\n' 'Usage: ctx.sh <worktree> [<host/owner/repo> [<head-owner> [<base-branch> [<published-branch>]]]]' >&2
   exit 2
 fi
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
@@ -20,12 +20,17 @@ printf 'HEAD %s %s\n' "${branch:-detached}" "${sha:-unborn}"
 repository=${2:-}
 head_owner=${3:-}
 base=${4:-}
+published_branch=${5:-}
 case "$head_owner" in
   *[!a-zA-Z0-9_-]*) printf '%s\n' 'PR unknown invalid-head-owner'; exit 2 ;;
 esac
 case "$repository" in
   -*) printf '%s\n' 'REPO unknown invalid-repository'; exit 2 ;;
 esac
+if [ -n "$published_branch" ] && ! git check-ref-format "refs/heads/$published_branch"; then
+  printf '%s\n' 'PR unknown invalid-head-branch'
+  exit 2
+fi
 
 source=explicit
 if [ -z "$base" ] && [ -n "$branch" ]; then
@@ -85,12 +90,12 @@ else
   printf '%s\n' 'BASE unknown no-default'
 fi
 
-if [ -z "$branch" ] || [ -z "$sha" ]; then
-  printf '%s\n' 'PR unknown no-publishable-head'
-elif [ -z "$head_owner" ]; then
+if [ -z "$head_owner" ]; then
   printf '%s\n' 'PR unknown head-owner-unspecified'
+elif [ -z "$published_branch" ]; then
+  printf '%s\n' 'PR unknown head-branch-unspecified'
 elif matches=$(gh api --hostname "$host" --method GET --paginate "repos/$owner_repo/pulls" \
-  --raw-field "state=all" --raw-field "head=$head_owner:$branch" --raw-field "per_page=100" \
+  --raw-field "state=all" --raw-field "head=$head_owner:$published_branch" --raw-field "per_page=100" \
   --jq '.[] | {number, state: (if .merged_at then "merged" else .state end), draft, url: .html_url, base: .base.ref, headRepo: .head.repo.full_name, headRef: .head.ref, headSha: .head.sha} | tojson' 2>/dev/null); then
   if [ -n "$matches" ]; then
     printf '%s\n' "$matches" | while IFS= read -r match; do printf 'PR %s\n' "$match"; done

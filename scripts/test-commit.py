@@ -18,7 +18,8 @@ class CommitContextTests(unittest.TestCase):
         self.path = Path(scratch.name)
         self.repo = self.path / "worktree with spaces"
         self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-        self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        self.env.update(HOME=str(self.path), XDG_CONFIG_HOME=str(self.path / "config"),
+                        GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         self.git("init", "-q", "-b", "stable", self.repo, cwd=self.path)
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
