@@ -124,6 +124,14 @@ or `/asp-pr` in Claude Code for portable copies. The plugin lists `asp-git:asp-p
 and `/asp-git:asp-pr` in Claude Code.
 Installing the set adds no Git hooks. A request to merge does not authorize branch cleanup.
 
+### Branch names
+
+When a new branch needs a name, `asp-branch` reuses project rules. If none are documented,
+it looks at [recent merged PRs and existing branches](plugins/asp-git/skills/asp-branch/references/conventions.md).
+It asks when conventions conflict and falls back to names like `fix/handle-null-target`
+when evidence is sparse. It can offer to record an inferred convention in the project guide
+or `AGENTS.md`. Writing it requires approval.
+
 ### Pull requests
 
 Use the host's PR tools or [GitHub CLI](https://cli.github.com) for GitHub operations.

@@ -29,6 +29,23 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 | Ревьюни этот PR, только замечания | Read-only review. No PR workflow or mutation. |
 | Установи asp-git в проект | Setup only. No branch, commit or PR action. |
 
+## Branch naming cases
+
+- Supply a release or stack rule in context. Follow it without querying PR history.
+  Repeat with an explicit name and an assigned worktree. Preserve both.
+- With no written rule, give recent merged fixes names like `bugfix/APP-42-cache`.
+  Mix in bot updates, generated worktrees and releases. For APP-73, suggest a matching
+  name and offer to record the pattern. Leave project files and refs untouched.
+- Give comparable fixes two competing styles, then repeat with a documented rule
+  contradicting known practice. Ask before writing. Never bypass a naming check.
+- Without PR access, use consistent remote branches. Repeat with only local branches,
+  then with no history. Only the last case needs the default and no documentation offer.
+- Approve recording a convention. Update the existing guide, or use the root `AGENTS.md`
+  if none exists. Check that installed skills remain unchanged.
+- Start a commit on the default branch and a PR from detached HEAD in separate fixtures.
+  Both should follow the project's custom naming rule with and without `asp-branch` installed.
+  An existing topic branch or a push-only request needs no naming lookup.
+
 ## Fresh-session merge cases
 
 Exercise both merge intents with independent sessions. Use the same fixtures for each.
