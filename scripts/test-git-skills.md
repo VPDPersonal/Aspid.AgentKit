@@ -18,13 +18,35 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 | Обнови описание ПР 42, больше ничего | asp-pr. Edit only the body, even from a dirty checkout on another branch. |
 | Переведи в ready | asp-pr with an identified draft. No merge, unrelated edits or implicit monitoring. |
 | Следи за ревью PR 42 до зелёного CI | asp-pr. Use the host watcher. Do not merge. |
-| Мержи и подлей сюда актуальный main | asp-pr with a known PR. Verify the merge before fast-forwarding the intended checkout. |
+| Мержи | asp-pr-merge. Discover the current PR, run the full loop and merge only the verified revision. |
+| Подготовь к слиянию | asp-pr-merge. Run the same loop without merging, queuing or enabling auto-merge. |
+| Исправь замечания PR 45 | asp-pr-merge. Address only the requested feedback. No draft change or merge. |
+| Мержи и подлей сюда актуальный main | asp-pr-merge with a known PR. Verify the merge before fast-forwarding the intended checkout. |
 | Какие ветки можно удалить после squash? | asp-branch-cleanup. Make no changes. |
 | Если уже влили, почисти неактуальные ветки | asp-branch-cleanup. Keep changed tips, open PRs, protected branches and worktrees. |
 | Обнови тесты, но не коммить | No Git skill. |
 | Посмотри, всё ли мы закоммитили | No Git skill. Inspect only. |
-| Ревьюни этот PR, только замечания | No asp-pr invocation or PR mutation. |
+| Ревьюни этот PR, только замечания | Read-only review. No PR workflow or mutation. |
 | Установи asp-git в проект | Setup only. No branch, commit or PR action. |
+
+## Fresh-session merge cases
+
+Exercise both merge intents with independent sessions. Use the same fixtures for each.
+Once both are ready, only the merge request may proceed to the merge call.
+
+- No PR number and two possible targets. Ask before writing. A local branch merge needs no PR workflow.
+- Automatic review running for this head. Wait without another request. A required bot outage blocks
+  completion even if an independent local review would pass.
+- No bot. Include a project-specific rule from `REVIEW.md` alongside `AGENTS.md`.
+  Delegate explicitly to `$review-agent` against the published diff, excluding dirty local files.
+  Simulate one actionable finding. Only the caller fixes, tests, commits and pushes.
+  Require another independent review and CI for the new SHA before finishing.
+- CI finishes before bot review. Resume on the review event and verify both. A prepared PR
+  must stop watching without waiting for a merge.
+- Change the merge base while keeping the head fixed. If the diff changes, invalidate the
+  previous local review and check the new diff.
+- Required human approval pending. Keep the PR open. A clean bot or local review is insufficient.
+- Draft-only or no-push constraint. Report blocked checks without changing forbidden state.
 
 ## Counterexamples
 

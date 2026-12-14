@@ -17,7 +17,7 @@ Skills specific to a library live in the library's own repository.
 
 | Set | Skills |
 |---|---|
-| [git](#asp-git) | `asp-branch`, `asp-branch-cleanup`, `asp-commit`, `asp-pr` |
+| [git](#asp-git) | `asp-branch`, `asp-branch-cleanup`, `asp-commit`, `asp-pr`, `asp-pr-merge` |
 | [csharp](plugins/asp-csharp/skills) | `asp-csharp-style`, `asp-xmldoc` |
 | [readme](plugins/asp-readme/skills) | `asp-readme` |
 | [release](plugins/asp-release/skills) | `asp-release-verify`, `asp-release-posts` |
@@ -115,7 +115,8 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 |---|---|---|
 | [asp-branch](plugins/asp-git/skills/asp-branch/SKILL.md) | “Name a branch for this fix” | Suggests a name. Creates or renames only on request. |
 | [asp-commit](plugins/asp-git/skills/asp-commit/SKILL.md) | “Commit README.md” | Commits the selection and pushes by default. “Local only” skips the push. “Push” alone leaves edits untouched. |
-| [asp-pr](plugins/asp-git/skills/asp-pr/SKILL.md) | “Open a PR” | Defaults to a draft. Editing, marking ready, monitoring and merging are separate actions. |
+| [asp-pr](plugins/asp-git/skills/asp-pr/SKILL.md) | “Open a PR” | Defaults to a draft. Also handles edits, ready and observation. |
+| [asp-pr-merge](plugins/asp-git/skills/asp-pr-merge/SKILL.md) | “Prepare for merge” | Runs review, fixes and CI. Only an explicit merge request also merges the PR. |
 | [asp-branch-cleanup](plugins/asp-git/skills/asp-branch-cleanup/SKILL.md) | “Clean up merged branches” | Verifies merge evidence and worktrees. Defaults to local branches. |
 
 Use plain language or pick the skill from the client's list. For example, use `$asp-pr` in Codex
@@ -132,7 +133,24 @@ when the project uses that workflow.
 Follow the project template and any scopes, labels and review rules in `.claude/asp-pr.md`.
 [Write for reviewers](plugins/asp-git/skills/asp-pr/references/writing.md) with a short example
 or comparison when it helps. For Unity Editor visuals use `asp-unity-capture` directly when available.
-[Review the current head](plugins/asp-git/skills/asp-pr/references/review-loop.md) before an authorized merge.
+
+### Preparing and merging
+
+In a fresh session, [asp-pr-merge](plugins/asp-git/skills/asp-pr-merge/SKILL.md) identifies the PR
+from the request, a linked PR or the published branch. It checks the current revision,
+addresses actionable findings and repeats verification after each push. “Prepare for merge”
+stops before merging. “Merge” runs the same checks and merges only the verified revision.
+“Mark ready” changes draft status only. The Git set includes both PR skills.
+For a standalone copy, install `asp-agentkit asp-pr-merge` in the target project.
+
+The project chooses the reviewer. With a configured bot, verify its result for the current head.
+Without one, the skill requests an independent local review using `$review-agent` where available.
+Local findings cannot satisfy required GitHub approvals.
+
+Keep shared review criteria under `## Code Review Rules` in the applicable `AGENTS.md`
+for [Codex on GitHub](https://learn.chatgpt.com/docs/third-party/github).
+The merge skill also reads an optional repository `REVIEW.md` explicitly and passes those
+rules to the local reviewer. Installing the skill leaves Codex settings unchanged.
 
 ### Local checks
 

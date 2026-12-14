@@ -10,7 +10,7 @@
     {
       "name": "asp-git",
       "source": "./plugins/asp-git",
-      "description": "Name or clean up Git branches, commit selected changes, push existing commits, and open, edit, monitor, mark ready or merge GitHub PRs.",
+      "description": "Manage Git branches, commits and pushes. Open or update GitHub PRs, prepare them for merge through review and CI, or merge on request.",
       "category": "development",
       "tags": ["git", "commit", "branch", "branch-cleanup", "pull-request", "conventional-commits"]
     },

@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "asp-agentkit/scripts/asp-agentkit"
-GIT_SKILLS = {"asp-branch", "asp-branch-cleanup", "asp-commit", "asp-pr"}
+GIT_SKILLS = {"asp-branch", "asp-branch-cleanup", "asp-commit", "asp-pr", "asp-pr-merge"}
 
 
 class AgentKit(unittest.TestCase):
@@ -50,6 +50,13 @@ class AgentKit(unittest.TestCase):
             self.assertTrue((folder / "asp-pr/scripts/ctx.sh").is_file())
         self.assertEqual(2 * len(GIT_SKILLS), self.run_cli("git", "--check").count("current"))
         self.assertEqual(2 * len(GIT_SKILLS), self.run_cli("git").count("current"))
+
+    def test_merge_skill_installs_independently(self):
+        self.run_cli("asp-pr-merge")
+        for folder in (self.shared, self.claude):
+            self.assertEqual(["asp-pr-merge"], os.listdir(folder))
+            self.assertTrue((folder / "asp-pr-merge/SKILL.md").is_file())
+        self.run_cli("asp-pr-merge", "--check")
 
     def test_git_helpers_in_portable_copies(self):
         self.run_cli("git", "-a", "codex")
@@ -182,7 +189,7 @@ class AgentKit(unittest.TestCase):
     def test_portable_agents_share_one_copy(self):
         self.run_cli("git", "csharp", "readme", "release", "-a", "antigravity", "-a", "antigravity-cli")
         self.assertFalse(self.claude.exists())
-        self.assertEqual(9, len(list(self.shared.glob("*/SKILL.md"))))
+        self.assertEqual(10, len(list(self.shared.glob("*/SKILL.md"))))
         self.assertTrue((self.shared / "asp-csharp-style/references/.editorconfig").is_file())
         self.assertTrue((self.shared / "asp-readme/scripts/check_readme.py").is_file())
         self.run_cli("git", "-a", "universal", "--check")

@@ -12,7 +12,7 @@ or use the [installer](scripts/asp-agentkit) in the original checkout. A copied 
 Check project instructions, existing skills, plugin sources and locks. For advice, stay read-only.
 Select only the requested sets or recommend the smallest useful combination.
 
-- `git` covers branch naming and cleanup, commits, pushes and PRs at the Git root.
+- `git` covers branch naming and cleanup, commits, pushes, PRs and merge preparation at the Git root.
 - `csharp` covers C# style and XML documentation. Keep its EditorConfig as a reference.
 - `readme` covers Aspid documentation conventions and link checks.
 - `release` covers release verification and drafting announcements.
