@@ -58,6 +58,20 @@ class AgentKit(unittest.TestCase):
             self.assertTrue((folder / "asp-pr-merge/SKILL.md").is_file())
         self.run_cli("asp-pr-merge", "--check")
 
+    def test_local_copy_reports_unlocked_status_and_preserves_project_lock(self):
+        lock = self.project / "skills-lock.json"
+        original = '{"version":2,"skills":{"other":{"source":"owner/repo"}}}'
+        lock.write_text(original)
+        for args, code in ((["--check"], 1), ([], 0), (["--check"], 0)):
+            output = self.run_cli("asp-csharp-style", *args, status=code)
+            self.assertIn("skills-lock.json", output)
+            self.assertIn("skills add", output)
+            self.assertEqual(original, lock.read_text())
+            if code == 1:
+                self.assertFalse(self.shared.exists())
+        self.assertTrue((self.shared / "asp-csharp-style/SKILL.md").is_file())
+        self.assertFalse((self.shared / "asp-xmldoc").exists())
+
     def test_git_helpers_in_portable_copies(self):
         self.run_cli("git", "-a", "codex")
         paths = [self.shared / skill / "scripts/check-length.sh" for skill in ("asp-commit", "asp-pr")]

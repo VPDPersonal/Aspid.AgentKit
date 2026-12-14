@@ -24,20 +24,32 @@ Skills specific to a library live in the library's own repository.
 
 ## Install
 
-### From GitHub
+### From GitHub with a project lock
 
-Install one set from the repository root with [skills](https://github.com/vercel-labs/skills).
-Replace `asp-git` with `asp-csharp`, `asp-readme` or `asp-release` to select another set.
+For shared projects, run [Skills CLI](https://github.com/vercel-labs/skills) from the project root.
+Choose the skills and clients before running these commands. They can overwrite existing files.
+Use the first example for the entire Git set or the second for C# style alone.
 
 ```sh
-npx skills add VPDPersonal/Aspid.AgentKit/plugins/asp-git --copy
+npx --yes skills@1.9.0 add VPDPersonal/Aspid.AgentKit/plugins/asp-git --skill '*' -a codex -a claude-code -y
+npx --yes skills@1.9.0 add VPDPersonal/Aspid.AgentKit/plugins/asp-csharp --skill asp-csharp-style -a codex -a claude-code -y
 ```
 
-The old `asp-git` directory is a compatibility symlink for local checkouts that support symlinks.
-Use `plugins/asp-git` for new installs. Add `-g` for personal installation.
-Use `npx skills update` for these installations. AgentKit preserves pinned skills.
+Commit the generated `skills-lock.json` with the installed files and links. Check that only the
+requested entries changed. By default Claude Code links to the shared copy in `.agents/skills`.
+Add `--copy` for separate copies. Use `npx skills update` for managed updates.
+For a personal installation outside the project, add `-g`.
+
+When adopting an existing local copy, try the command in a disposable checkout first.
+If all skill files and links match, only the generated lock entry needs to change.
+Preserve any local differences for review. The old `asp-git` path is a compatibility symlink.
+Use `plugins/asp-git` for new installs.
 
 ### From a local checkout
+
+Use the local installer for unpublished changes, offline copies or local plugins.
+It checks existing pins and leaves `skills-lock.json` untouched. A local `current` result
+means the files match this checkout. It does not verify GitHub provenance.
 
 Run once at the root of this checkout on macOS or Linux with Python 3.9 or newer.
 
