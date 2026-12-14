@@ -130,6 +130,10 @@ def plan(root, agents, sources):
     paths = destinations(root, agents)
     folders = list(scopes(root))
     pinned = pinned_names(folders)
+    if any((folder / "skills-lock.json").is_file() for folder in folders):
+        print("Local copies leave skills-lock.json unchanged. "
+              "For a tracked GitHub install, use npx skills add from the project root.",
+              file=sys.stderr)
     plugins = claude_plugins(folders) if "claude-code" in agents else set()
     if root / SHARED in paths and any((f / ".codex/config.toml").exists() for f in folders):
         from project_plugins import check_shared_skills
@@ -178,7 +182,9 @@ def install(source, target):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="asp-agentkit", description=__doc__)
+    parser = argparse.ArgumentParser(prog="asp-agentkit", description=__doc__,
+                                     epilog="Local copies and plugins do not create skills-lock.json. "
+                                            "Use npx skills add for a tracked GitHub install.")
     parser.add_argument("sets", nargs="*", help="one or more sets or individual skill names")
     parser.add_argument("-C", "--project", type=Path, help="project directory (default: current directory)")
     parser.add_argument("-a", "--agent", action="append", choices=sorted(AGENTS),

@@ -1,29 +1,51 @@
 #!/bin/sh
-# Prints the git status and hint lines that SKILL.md acts on.
-# An optional argument is the root of another repo to check instead of cwd.
-[ -n "$1" ] && { cd "$1" || exit 1; }
-# The short format with fixed settings, not --porcelain: its paths are relative to cwd, so `git add` takes them
-# from a subfolder too. Non-ASCII names stay as they are, not octal escapes.
-s=$(git -c status.relativePaths=true -c color.status=false -c core.quotePath=false status --short -b)
-printf '%s\n' "$s"
-head=$(printf '%s\n' "$s" | head -n 1)
-b=$(git branch --show-current 2>/dev/null)
+# Report local worktree and tracking facts without changing refs or contacting remotes.
+set -eu
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+  echo 'Usage: ctx.sh <worktree>' >&2
+  exit 2
+fi
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+CDPATH='' cd -- "$1"
 
-[ "$(printf '%s\n' "$s" | wc -l)" -le 1 ] && echo "CLEAN"
+# Read porcelain paths relative to the root. Quote unusual characters.
+print_context() {
+  status=$(git --no-optional-locks -c core.quotePath=true -c status.relativePaths=false \
+    status --porcelain=v2 --branch --ahead-behind --untracked-files=normal </dev/null)
+  IFS= read -r top
+  IFS= read -r git_dir
+  if IFS= read -r _; then
+    # A newline in either path prevents splitting the two output lines.
+    git_dir=$(git rev-parse --absolute-git-dir)
+    top='(path contains a newline)'
+  fi
+  printf 'WORKTREE %s\n' "$top"
+  for operation in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
+    if [ -e "$git_dir/$operation" ]; then
+      printf 'OPERATION %s\n' "$operation"
+    fi
+  done
 
-case "$head" in *'[gone]'*) echo "GONE" ;; esac
-case "$head" in
-  *...*) case "$head" in *'[ahead '*) echo "AHEAD" ;; esac ;;
-  *) echo "NO_UPSTREAM" ;;
-esac
+  branch=${status#*'# branch.head '}
+  branch=${branch%%'
+'*}
+  ref="refs/heads/$branch"
+  [ "$branch" != '(detached)' ] || ref=HEAD
+  facts=$(git for-each-ref --format='%(refname)%09%(push:remotename)%09%(push)%09%(symref)' \
+    "$ref" 'refs/remotes/*/HEAD')
+  # A configured destination can be a credential-bearing URL.
+  if [ -n "$facts" ]; then
+    printf '%s\n' "$facts" | awk -F '\t' -v branch="$ref" '
+      $1 == branch {
+        if ($2 != "" && $2 != "." && $2 !~ /[:@[:space:]]/)
+          print "GIT_PUSH_REMOTE " $2
+        if ($3 ~ /^refs\//) print "PUSH_TRACKING_REF " $3
+      }
+      $1 ~ /^refs\/remotes\// && $4 != "" { print "CACHED_DEFAULT_REF " $4 }
+    '
+  fi
+  printf '%s\n' "$status"
+}
 
-case "$b" in
-  '' | main | master) echo "BRANCH new" ;;
-  # The app names worktree branches claude/<words>-<hex>; rename one before its first push.
-  # A cloud session pushes only to the branch it was given, so it keeps the name.
-  claude/*) [ "$CLAUDE_CODE_REMOTE" = true ] || git rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null \
-    || echo "BRANCH rename" ;;
-esac
-
-# Paths already gone from the index: deletions and the old side of renames.
-printf '%s\n' "$s" | sed -n -e 's/^D. \(.*\)/SKIP_ADD \1/p' -e 's/^R. \(.*\) -> .*/SKIP_ADD \1/p'
+# Run both independent reads concurrently. Missing path lines fail the consumer.
+git rev-parse --show-toplevel --absolute-git-dir | print_context
