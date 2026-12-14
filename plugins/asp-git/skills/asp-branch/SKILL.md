@@ -3,7 +3,8 @@ name: asp-branch
 description: Name, create or rename Git branches. Exclude switching and cleanup requests.
 ---
 
-Respect explicit names and assigned worktrees. For naming advice, return one name.
+Choose a branch name from the task or changes unless the user supplied one.
+Respect assigned worktrees.
 
 Use the project convention in context or default to `type/short-purpose` without asking.
 
