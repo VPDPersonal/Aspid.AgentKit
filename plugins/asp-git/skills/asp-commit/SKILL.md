@@ -13,9 +13,8 @@ allowed-tools: >-
 Verify worktree, branch and active operations. Reuse current evidence or run
 `sh "$skill_dir/scripts/ctx.sh" "$worktree"` with absolute skill and worktree paths.
 Respect explicit destinations and assigned branches. For new commits on the default branch
-or detached HEAD, create a topic branch unless directed otherwise. Use `asp-branch` for naming
-when available. Otherwise follow project rules or a clear pattern in recent merged PR heads
-or existing branches. Ask on conflict. Default to `type/short-purpose` if evidence is sparse.
+or detached HEAD, create a topic branch unless directed otherwise.
+Use the project convention in context or default to `type/short-purpose` without asking.
 
 Explicit paths or hunks narrow scope. Otherwise include session changes and related Unity
 asset and folder `.meta` files. Leave unrelated edits alone. Check staged and unstaged
@@ -29,5 +28,4 @@ History rewrites require explicit authorization.
 
 Verify the commit contents. Before pushing, check the remote, destination ref and outgoing range.
 Confirm delivery and reuse the published SHA for any requested PR.
-Ask only about unresolved scope, destination or branch naming.
-Report short SHA, branch and push result.
+Ask only about unresolved scope or destination. Report short SHA, branch and push result.

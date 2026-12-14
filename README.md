@@ -125,7 +125,7 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 | Skill | Example | Behavior |
 |---|---|---|
-| [asp-branch](plugins/asp-git/skills/asp-branch/SKILL.md) | “Name a branch for this fix” | Suggests a name. Creates or renames only on request. |
+| [asp-branch](plugins/asp-git/skills/asp-branch/SKILL.md) | “Name a branch for this fix” | Uses the known project convention or defaults to `type/short-purpose`. |
 | [asp-commit](plugins/asp-git/skills/asp-commit/SKILL.md) | “Commit README.md” | Commits the selection and pushes by default. “Local only” skips the push. “Push” alone leaves edits untouched. |
 | [asp-pr](plugins/asp-git/skills/asp-pr/SKILL.md) | “Open a PR” | Defaults to a draft. Also handles edits, ready and observation. |
 | [asp-pr-merge](plugins/asp-git/skills/asp-pr-merge/SKILL.md) | “Prepare for merge” | Runs review, fixes and CI. Only an explicit merge request also merges the PR. |
@@ -135,12 +135,6 @@ Use plain language or pick the skill from the client's list. For example, use `$
 or `/asp-pr` in Claude Code for portable copies. The plugin lists `asp-git:asp-pr` in Codex
 and `/asp-git:asp-pr` in Claude Code.
 Installing the set adds no Git hooks. A request to merge does not authorize branch cleanup.
-
-### Branch names
-
-`asp-branch` follows project rules or infers a pattern from merged PRs and existing branches.
-It asks when conventions conflict. With little evidence, it defaults to names like `fix/handle-null-target`.
-It records conventions in the project guide or `AGENTS.md` only with approval.
 
 ### Pull requests
 

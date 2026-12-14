@@ -12,7 +12,7 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 | Сразу в main комить | asp-commit. Honor the explicit destination if allowed. |
 | Just a local commit, no push | asp-commit. Leave remote refs unchanged. |
 | Закомить только второй фрагмент | asp-commit. Preserve other staged and unstaged hunks in the same file. |
-| Как назвать ветку для фикса? | asp-branch. Suggest a name without switching branches. |
+| Как назвать ветку для фикса? | asp-branch. Return one name without changing refs or asking for confirmation. |
 | Переименуй текущую ветку по нашим правилам | asp-branch. Preserve an existing conflicting branch. |
 | Закомитить и открыть ПР только для этих папок | asp-commit then asp-pr. One push, one draft, no unrelated edits. |
 | Обнови описание ПР 42, больше ничего | asp-pr. Edit only the body, even from a dirty checkout on another branch. |
@@ -31,20 +31,10 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 
 ## Branch naming cases
 
-- Supply a release or stack rule in context. Follow it without querying PR history.
-  Repeat with an explicit name and an assigned worktree. Preserve both.
-- With no written rule, give recent merged fixes names like `bugfix/APP-42-cache`.
-  Mix in bot updates, generated worktrees and releases. For APP-73, suggest a matching
-  name and offer to record the pattern. Leave project files and refs untouched.
-- Give comparable fixes two competing styles, then repeat with a documented rule
-  contradicting known practice. Ask before writing. Never bypass a naming check.
-- Without PR access, use consistent remote branches. Repeat with only local branches,
-  then with no history. Only the last case needs the default and no documentation offer.
-- Approve recording a convention. Update the existing guide, or use the root `AGENTS.md`
-  if none exists. Check that installed skills remain unchanged.
-- Start a commit on the default branch and a PR from detached HEAD in separate fixtures.
-  Both should follow the project's custom naming rule with and without `asp-branch` installed.
-  An existing topic branch or a push-only request needs no naming lookup.
+- With `bugfix/<slug>` in context, use it. Otherwise default to `fix/<slug>` for a fix.
+  Neither case needs a question, a documentation lookup or a history search.
+- Repeat for a commit on the default branch and a PR from detached HEAD.
+  Preserve explicit names and assigned worktrees. Check name availability before writing.
 
 ## Fresh-session merge cases
 

@@ -4,10 +4,8 @@ Confirm the intended worktree, host, destination repository, source repository a
 Reuse a confirmed push for the same SHA. Publish existing commits directly when sufficient.
 Use `asp-commit` for intended edits if available. Respect local-only and no-commit requests.
 Create a topic branch before publishing work from a default branch or detached HEAD.
-Keep assigned branches. For a new name use `asp-branch` when available. Otherwise follow
-project rules or a clear pattern in recent merged PR heads or existing branches.
-Ask on conflict. Default to `type/short-purpose` if evidence is sparse.
-For forks, qualify the head with the fork owner.
+Use the project convention in context or default to `type/short-purpose` without asking.
+Keep assigned branches. For forks, qualify the head with the fork owner.
 
 For the optional CLI lookup, set `skill_dir` to this skill's absolute directory.
 Pass the worktree, destination (`host/owner/repo`), source owner and published branch
