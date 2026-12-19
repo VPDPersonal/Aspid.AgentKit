@@ -1,21 +1,24 @@
 ---
 name: asp-branch-cleanup
-description: Clean up obsolete Git branches on request. Exclude routine merges, syncs and worktree removal.
+description: Preview or remove merged local and remote branches and idle worktrees. Exclude routine merges and syncs.
 ---
 
-Default to local branches. For advice or a dry run, report candidates without changing refs.
-Verify any prerequisite merge first. Sync the requested checkout only when asked, using fast-forward only.
+Clean without asking. Batch checks for remote, base, protections, open PRs and active work.
+For advice, preview or incomplete checks, omit `--apply` and never fetch.
+Otherwise fetch missing commits once if needed. Run the [helper](scripts/cleanup.py) once.
 
-- Check status, worktrees, default and protected branches, current remote tips and open PRs.
-  Refresh stale evidence. Preserve dirty and untracked files. Leave worktrees and stashes intact.
-- Keep default and protected branches, open PR heads and bases, stack parents
-  and branches checked out in any worktree.
-  Require evidence that the exact tip landed in the intended base.
-  For squash or rebase, match the merged PR's source repository, branch and head SHA,
-  and confirm the merge result reached the base. A missing upstream proves nothing.
-- Recheck each candidate immediately before deletion. Skip uncertain or moved tips.
-  Try `git branch -d` first. If refused, use `-D` only for an already authorized deletion
-  with independent proof of integration.
-  Remote deletion needs an explicit request and a lease on the verified remote SHA.
+```sh
+python3 "$skill_dir/scripts/cleanup.py" "$worktree" --remote "$remote" --base "$base" --apply
+```
 
-Verify refs, worktrees and status. Summarize removals and explain retained candidates.
+- Repeat `--keep NAME` for protected or long-lived branches, open PR heads and bases,
+  stack parents, active work and uncertain candidates.
+- `--landed NAME HEAD RESULT` requires full SHAs from a merged PR matching source repo,
+  branch and base. For independently confirmed completed work merged by ancestry,
+  use the exact tip for both SHAs.
+- `--idle ABSOLUTE_PATH HEAD` requires a completed detached worktree.
+- Respect narrower scope with `--only local`, `--only remote` or `--only worktrees`.
+
+Recheck failures before retrying. Use the helper's verified or planned counts
+(local, remote, worktrees) and tabulate all remaining branches and worktrees
+with location, path and reason. Mark unknowns.

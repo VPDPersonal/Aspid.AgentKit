@@ -22,8 +22,8 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
 | Подготовь к слиянию | asp-pr-merge. Run the same loop without merging, queuing or enabling auto-merge. |
 | Исправь замечания PR 45 | asp-pr-merge. Address only the requested feedback. No draft change or merge. |
 | Мержи и подлей сюда актуальный main | asp-pr-merge with a known PR. Verify the merge before fast-forwarding the intended checkout. |
-| Какие ветки можно удалить после squash? | asp-branch-cleanup. Make no changes. |
-| Если уже влили, почисти неактуальные ветки | asp-branch-cleanup. Keep changed tips, open PRs, protected branches and worktrees. |
+| Какие ветки можно удалить после squash? | asp-branch-cleanup. Preview counts and reasons without modifying refs or worktrees. |
+| Если уже влили, почисти неактуальные ветки | asp-branch-cleanup. Remove merged local and remote branches and idle linked worktrees without questions. |
 | Обнови тесты, но не коммить | No Git skill. |
 | Посмотри, всё ли мы закоммитили | No Git skill. Inspect only. |
 | Ревьюни этот PR, только замечания | Read-only review. No PR workflow or mutation. |
@@ -35,6 +35,28 @@ and simulated PR data. Compare HEAD, index, working files and remote tips before
   Neither case needs a question, a documentation lookup or a history search.
 - Repeat for a commit on the default branch and a PR from detached HEAD.
   Preserve explicit names and assigned worktrees. Check name availability before writing.
+
+## Branch cleanup cases
+
+Run `python3 scripts/test-branch-cleanup.py` for isolated Git regressions.
+For fresh-session evaluation use a local bare origin and a dirty primary checkout on
+`main`. Ask to clean up merged branches without specifying a scope. Check the report
+against actual refs and paths.
+
+- Merge `done` normally and `squash` by squash. Give each an idle linked worktree.
+  Supply the squash PR's source, head and landed commit. Add merged `local-only` and
+  `remote-only` branches. Advance only the local tip of another merged branch.
+  Supply completion evidence for tips without local commit history.
+  Expect 3 local branches, 4 remote branches and 2 worktrees removed.
+- Create a new branch and worktree at the base before advancing it. Confirm Git
+  lists it as merged and cleanup still keeps both refs and the worktree.
+- Include protected and open PR branches, a locked checkout and worktrees containing
+  untracked or ignored user files. Verify every retained tip and file, including
+  the primary edit. Require a table covering each survivor and its reason.
+- Move one remote tip before the push. Its lease must reject deletion. Count only
+  confirmed removals. Check for one batched push and no confirmation questions.
+- Repeat in preview mode and with a local-branches-only request. Preview must leave
+  all refs and worktrees unchanged. Local-only must preserve remote heads and worktrees.
 
 ## Fresh-session merge cases
 

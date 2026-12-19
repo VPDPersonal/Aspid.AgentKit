@@ -270,12 +270,14 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 | [asp-commit](plugins/asp-git/skills/asp-commit/SKILL.md) | “Commit README.md” | Commits the selection and pushes by default. “Local only” skips the push. “Push” alone leaves edits untouched. |
 | [asp-pr](plugins/asp-git/skills/asp-pr/SKILL.md) | “Open a PR” | Defaults to a draft. Also handles edits, ready and observation. |
 | [asp-pr-merge](plugins/asp-git/skills/asp-pr-merge/SKILL.md) | “Prepare for merge” | Runs review, fixes and CI. Only an explicit merge request also merges the PR. |
-| [asp-branch-cleanup](plugins/asp-git/skills/asp-branch-cleanup/SKILL.md) | “Clean up merged branches” | Verifies merge evidence and worktrees. Defaults to local branches. |
+| [asp-branch-cleanup](plugins/asp-git/skills/asp-branch-cleanup/SKILL.md) | “Clean up merged branches” | Removes merged local and remote branches and idle worktrees. Reports counts and why others remain. |
 
 Use plain language or pick the skill from the client's list. For example, use `$asp-pr` in Codex
 or `/asp-pr` in Claude Code for portable copies. The plugin lists `asp-git:asp-pr` in Codex
 and `/asp-git:asp-pr` in Claude Code.
 Installing the set adds no Git hooks. A request to merge does not authorize branch cleanup.
+The [cleanup helper](plugins/asp-git/skills/asp-branch-cleanup/scripts/cleanup.py) uses Python 3
+and a verified Git remote. It keeps new branches without evidence of completed work.
 
 ### Pull requests
 
@@ -313,6 +315,7 @@ local remotes and a simulated GitHub CLI. Check [routing and behavior](scripts/t
 
 ```sh
 python3 scripts/test-agentkit.py
+python3 scripts/test-branch-cleanup.py
 python3 scripts/test-commit.py
 python3 scripts/test-pr-context.py
 sh scripts/test-untrack.sh
