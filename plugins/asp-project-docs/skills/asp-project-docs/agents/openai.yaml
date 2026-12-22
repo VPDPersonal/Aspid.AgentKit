@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Docs"
+  short_description: "Find and check project decisions and specifications"
+  default_prompt: "Use $asp-project-docs to find the decisions and specs relevant to this change."

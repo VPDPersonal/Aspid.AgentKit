@@ -1,0 +1,9 @@
+{
+  "name": "asp-project-docs",
+  "version": "0.1.0",
+  "description": "Find, write, and validate architecture decisions and project specs.",
+  "license": "MIT",
+  "author": {
+    "name": "Vladislav Panin"
+  }
+}
