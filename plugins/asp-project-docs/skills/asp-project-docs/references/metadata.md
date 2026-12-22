@@ -16,7 +16,7 @@ Choose lowercase, hyphenated filenames and match the repository's path casing on
 
 A path like `config/display/` covers files under that directory. Use literal paths without globs.
 Metadata-only search reads the header and title. Text search also considers the filename stem, source and body.
-A missing path is a warning because a feature may precede its files or outlive them.
+Missing paths, wrong casing and file/directory mismatches warn because a feature may outlive its files.
 Search ranks accepted records before proposals and superseded records.
 Within a status, path matches take priority over general tags or text.
 

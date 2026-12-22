@@ -149,6 +149,16 @@ class ProjectDocsTest(unittest.TestCase):
         _, diagnostics = self.command("validate", status=1)
         self.assertIn("missing.md", diagnostics)
 
+    def test_scope_spelling_matches_case_sensitive_path_search(self):
+        self.write("Assets/Lighting/Fixture.asset", "fixture")
+        self.document(ADR, fields="paths: [assets/Lighting/, Assets/Lighting/fixture.asset]\n")
+        _, diagnostics = self.command("validate")
+        self.assertIn("assets/Lighting/", diagnostics)
+        self.assertIn("Assets/Lighting/fixture.asset", diagnostics)
+        self.document(ADR, fields="paths: [Assets/Lighting/, Assets/Lighting/Fixture.asset]\n")
+        _, diagnostics = self.command("validate")
+        self.assertNotIn("warning", diagnostics)
+
     def test_link_spelling_is_portable_across_filesystems(self):
         self.write("docs/design/media/Test File.png", "preview")
         for link in ("media/test%20File.png", "Media/Test%20File.png"):

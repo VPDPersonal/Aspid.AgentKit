@@ -197,8 +197,7 @@ def validate(docs, pages, errors):
     def names(directory):
         return {entry.name for entry in directory.iterdir()}
 
-    def resolve_link(path, link):
-        relative = path.parent / link
+    def resolve_exact(relative):
         target = (root / relative).resolve(strict=True).relative_to(root)
         # A case-insensitive checkout can resolve links that break on Linux.
         directory = root
@@ -207,14 +206,14 @@ def validate(docs, pages, errors):
                 directory = directory.parent
             else:
                 if part not in names(directory):
-                    raise ValueError("link spelling does not match the checkout")
+                    raise ValueError("path spelling does not match the checkout")
                 directory /= part
         return target
 
     def check_links(path, body, *, guide=False):
         for link in local_links(markdown, body):
             try:
-                target = resolve_link(path, link)
+                target = resolve_exact(path.parent / link)
             except (ValueError, OSError, RuntimeError):
                 errors.append(f"{path.as_posix()}: invalid local link: {link}")
                 continue
@@ -231,9 +230,13 @@ def validate(docs, pages, errors):
 
     for path, doc in docs.items():
         for scope in doc.paths:
-            target = Path(scope)
-            if not (target.is_dir() if scope.endswith("/") else target.is_file()):
-                print(f"warning: {path.as_posix()}: missing path or wrong kind: {scope}", file=sys.stderr)
+            try:
+                target = resolve_exact(Path(scope))
+                valid = target.is_dir() if scope.endswith("/") else target.is_file()
+            except (ValueError, OSError, RuntimeError):
+                valid = False
+            if not valid:
+                print(f"warning: {path.as_posix()}: check path, case and kind: {scope}", file=sys.stderr)
         check_links(path, f"# {doc.title}\n{doc.body}",
                     guide=doc.kind == "guide" and doc.status == "accepted")
         if doc.replacement:
