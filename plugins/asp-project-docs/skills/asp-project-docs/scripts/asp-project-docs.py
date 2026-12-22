@@ -1,0 +1,232 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["PyYAML>=6.0.3,<7", "markdown-it-py>=3,<5"]
+# ///
+"""Find and check project decisions and specifications in the current checkout."""
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from datetime import date
+from graphlib import CycleError, TopologicalSorter
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import unquote, urlsplit
+
+import yaml
+from markdown_it import MarkdownIt
+
+FOLDERS = {"adr": "docs/decisions", "spec": "docs/specs"}
+STATUSES = ("accepted", "proposed", "superseded")
+
+
+class MetadataLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep)
+        if len(mapping) != len(node.value):
+            raise ValueError("duplicate YAML key")
+        return mapping
+
+
+def relative_path(value):
+    path = PurePosixPath(value.replace("\\", "/"))
+    if not path.parts or path.is_absolute() or PureWindowsPath(value).drive or ".." in path.parts:
+        raise ValueError(f"expected a project-relative path: {value}")
+    return str(path) + ("/" if value.endswith(("/", "\\")) else "")
+
+
+def strings(data, key):
+    values = data.get(key, [])
+    if not isinstance(values, list) or any(
+        not isinstance(s, str) or not s.strip() or s != s.strip() or not s.isprintable() for s in values
+    ):
+        raise ValueError(f"{key} must be a list of nonempty strings")
+    return values
+
+
+@dataclass
+class Document:
+    path: Path
+    title: str
+    status: str
+    tags: list[str]
+    paths: list[str]
+    replacement: str
+    supersedes: list[str]
+    body: str
+
+
+def parse_metadata(header):
+    data = yaml.load(header, Loader=MetadataLoader)
+    if not isinstance(data, dict):
+        raise TypeError("expected YAML metadata")
+    if data.get("status") not in STATUSES:
+        raise ValueError(f"status must be one of {', '.join(STATUSES)}")
+    stamp = str(data.get("date"))
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp):
+        raise ValueError("date must be YYYY-MM-DD")
+    date.fromisoformat(stamp)
+    if not strings(data, "tags"):
+        raise ValueError("tags must contain at least one term")
+    paths = [relative_path(p) for p in strings(data, "paths")]
+    previous = strings(data, "supersedes")
+    replacement = data.get("superseded_by", "")
+    if (data["status"] == "superseded") != ("superseded_by" in data):
+        raise ValueError("only superseded documents must have superseded_by")
+    if previous and data["status"] == "proposed":
+        raise ValueError("a proposal cannot supersede another document")
+    for name in previous + ([replacement] if "superseded_by" in data else []):
+        if not isinstance(name, str) or not re.fullmatch(r"[\w-]+\.md", name):
+            raise ValueError("replacement links must be Markdown filenames in the same directory")
+    return data["status"], data["tags"], paths, replacement, previous
+
+
+def read_document(path, full):
+    with path.open(encoding="utf-8-sig") as stream:
+        if stream.readline().rstrip() != "---":
+            raise ValueError("missing YAML front matter")
+        lines = []
+        for line in stream:
+            if line.rstrip() == "---":
+                break
+            lines.append(line)
+        else:
+            raise ValueError("unclosed YAML front matter")
+        fields = parse_metadata("".join(lines))
+        title = next((line.strip() for line in stream if line.strip()), "")
+        if not title.startswith("# "):
+            raise ValueError("expected a # title after front matter")
+        return Document(path, title[2:].strip(), *fields, stream.read() if full else "")
+
+
+def matches(doc, args):
+    reasons = []
+    for scope in doc.paths:
+        if any(p == scope.rstrip("/") or (scope.endswith("/") and p.startswith(scope)) for p in args.path):
+            reasons.append("path=" + scope)
+    for tag in doc.tags:
+        if tag.casefold() in args.tags:
+            reasons.append("tag=" + tag)
+    if args.query:
+        text = "\n".join([doc.path.stem, doc.title, *doc.tags, doc.body])
+        if args.query.casefold() in text.casefold():
+            reasons.append("text")
+    return reasons
+
+
+def search(docs, args):
+    results = []
+    for doc in docs.values():
+        if args.status and doc.status != args.status:
+            continue
+        reasons = matches(doc, args)
+        if not reasons and (args.path or args.tags or args.query):
+            continue
+        label = f"{doc.path.as_posix()} [{doc.status}] {doc.title}"
+        if doc.replacement:
+            label += f" -> {doc.replacement}"
+        if reasons:
+            label += " (" + ", ".join(reasons) + ")"
+        by_path = any(reason.startswith("path=") for reason in reasons)
+        results.append((STATUSES.index(doc.status), not by_path, -len(reasons), label))
+    for *_, label in sorted(results)[:args.limit]:
+        print(label)
+    if len(results) > args.limit:
+        print(f"{len(results) - args.limit} more matches. Narrow the search or raise --limit.")
+
+
+def local_links(markdown, body):
+    for token in markdown.parse(body):
+        for child in token.children or []:
+            if child.type not in ("link_open", "image"):
+                continue
+            url = urlsplit(child.attrGet("href" if child.type == "link_open" else "src"))
+            if not url.scheme and not url.netloc and url.path:
+                yield unquote(url.path)
+
+
+def validate(docs, errors):
+    markdown = MarkdownIt("commonmark")
+    graph = TopologicalSorter()
+    root = Path.cwd()
+    for path, doc in docs.items():
+        for scope in doc.paths:
+            target = Path(scope)
+            if not (target.is_dir() if scope.endswith("/") else target.is_file()):
+                print(f"warning: {path.as_posix()}: missing path or wrong kind: {scope}", file=sys.stderr)
+        for link in local_links(markdown, doc.body):
+            target = path.parent / link
+            try:
+                valid = target.resolve().is_relative_to(root) and target.exists()
+            except (ValueError, OSError, RuntimeError):
+                valid = False
+            if not valid:
+                errors.append(f"{path.as_posix()}: invalid local link: {link}")
+        if doc.replacement:
+            successor = path.with_name(doc.replacement)
+            graph.add(path, successor)
+            if successor not in docs or path.name not in docs[successor].supersedes:
+                errors.append(f"{path.as_posix()}: {doc.replacement} must exist and list this file in supersedes")
+        for name in doc.supersedes:
+            predecessor = path.with_name(name)
+            if predecessor not in docs or docs[predecessor].replacement != path.name:
+                errors.append(f"{path.as_posix()}: {name} must exist and point back with superseded_by")
+    try:
+        graph.prepare()
+    except CycleError as exc:
+        errors.append("replacement cycle: " + " -> ".join(p.as_posix() for p in exc.args[1]))
+    if not errors:
+        print(f"Validated {len(docs)} documents.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    find = commands.add_parser("search", help="list documents matching any tag, affected path or text")
+    find.add_argument("--tags", default="", help="comma-separated exact tags")
+    find.add_argument("--path", action="append", default=[], type=relative_path,
+                      help="project-relative file path (repeatable)")
+    find.add_argument("--query", help="case-insensitive substring in name, title, tags or body")
+    find.add_argument("--type", choices=FOLDERS)
+    find.add_argument("--status", choices=STATUSES)
+    find.add_argument("--limit", type=int, default=10)
+    commands.add_parser("validate", help="check metadata, links and replacement chains")
+    args = parser.parse_args()
+    checking = args.command == "validate"
+    if not checking:
+        if args.limit < 1:
+            parser.error("--limit must be positive")
+        args.tags = {s.strip().casefold() for s in args.tags.split(",") if s.strip()}
+
+    docs, numbers, errors = {}, {}, []
+    for kind, directory in FOLDERS.items():
+        if not checking and args.type and args.type != kind:
+            continue
+        for path in sorted(Path(directory).glob("*.md")):
+            name = path.as_posix()
+            if not re.fullmatch(r"[\w-]+\.md", path.name):
+                errors.append(f"{name}: use letters, digits, underscores or hyphens in filenames")
+            if kind == "adr":
+                number, _, slug = path.stem.partition("-")
+                if not re.fullmatch("[0-9]{4}", number) or number == "0000" or not slug:
+                    errors.append(f"{name}: expected NNNN-<title>.md starting at 0001")
+                elif number in numbers:
+                    errors.append(f"{name}: duplicate ADR number {number} with {numbers[number]}")
+                numbers[number] = name
+            try:
+                docs[path] = read_document(path, checking or bool(args.query))
+            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                errors.append(f"{name}: {exc}")
+    if checking:
+        validate(docs, errors)
+    else:
+        search(docs, args)
+    for error in errors:
+        print("error:", error, file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    for output in (sys.stdout, sys.stderr):
+        output.reconfigure(encoding="utf-8")
+    sys.exit(main())

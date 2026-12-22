@@ -20,6 +20,7 @@ Skills specific to a library live in the library's own repository.
 | [git](#asp-git) | `asp-branch`, `asp-commit`, `asp-pr` |
 | [csharp](plugins/asp-csharp/skills) | `asp-csharp-style`, `asp-xmldoc` |
 | [readme](plugins/asp-readme/skills) | `asp-readme` |
+| [project-docs](#asp-project-docs) | `asp-project-docs` |
 | [release](plugins/asp-release/skills) | `asp-release-verify`, `asp-release-posts` |
 
 ## Install
@@ -27,7 +28,7 @@ Skills specific to a library live in the library's own repository.
 ### From GitHub
 
 Install one set from the repository root with [skills](https://github.com/vercel-labs/skills).
-Replace `asp-git` with `asp-csharp`, `asp-readme` or `asp-release` to select another set.
+For another set, replace `asp-git` with the corresponding plugin directory under [plugins](plugins).
 
 ```sh
 npx skills add VPDPersonal/Aspid.AgentKit/plugins/asp-git --copy
@@ -107,6 +108,28 @@ Run `python3 scripts/test-agentkit.py` to test the installer in isolated project
 Each [marketplace](.claude-plugin/marketplace.json) entry points to one folder under `plugins/`.
 Keep the shared skills in `skills/` alongside the Agent Plugins manifest `plugin.json`
 and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
+
+## asp-project-docs
+
+Find architecture decision records (ADRs) and specs by tags, affected paths, or text.
+Check [metadata and replacement links](plugins/asp-project-docs/skills/asp-project-docs/references/metadata.md)
+locally before review.
+
+From the project root, install the skill for Codex and Claude Code.
+
+```sh
+npx skills add VPDPersonal/Aspid.AgentKit/plugins/asp-project-docs --copy -a codex -a claude-code
+```
+
+Run the CLI with [uv](https://docs.astral.sh/uv/) on macOS, Windows, or Linux.
+
+```sh
+uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --tags rendering
+uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py validate
+```
+
+For a local AgentKit checkout, select the set with `asp-agentkit project-docs`.
+With a Claude-only installation, use the script under `.claude/skills/`.
 
 ## asp-git
 

@@ -171,6 +171,15 @@ class AgentKit(unittest.TestCase):
         self.run_cli("mvvm", status=2)
         self.run_cli("collections", status=2)
 
+    def test_project_docs_installs_cli_for_both_clients(self):
+        self.run_cli("project-docs", "--check", status=1)
+        self.run_cli("project-docs")
+        for folder in (self.shared, self.claude):
+            self.assertEqual({"asp-project-docs"}, {p.name for p in folder.iterdir()})
+            self.assertTrue((folder / "asp-project-docs/SKILL.md").is_file())
+            self.assertTrue((folder / "asp-project-docs/scripts/asp-project-docs.py").is_file())
+        self.run_cli("project-docs", "--check")
+
     def test_plugin_config_preserves_settings(self):
         config = self.project / ".codex/config.toml"
         config.parent.mkdir()

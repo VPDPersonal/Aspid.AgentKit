@@ -31,6 +31,12 @@
       "source": "./plugins/asp-release",
       "description": "Verify release provenance and availability, and draft release announcements.",
       "category": "development"
+    },
+    {
+      "name": "asp-project-docs",
+      "source": "./plugins/asp-project-docs",
+      "description": "Find, write, and validate architecture decisions and project specs.",
+      "category": "development"
     }
   ]
 }
