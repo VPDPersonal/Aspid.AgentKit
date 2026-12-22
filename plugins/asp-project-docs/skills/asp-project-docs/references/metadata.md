@@ -1,23 +1,42 @@
 # Record format
 
-Use UTF-8 Markdown directly in `docs/decisions/` or `docs/specs/`.
+Use UTF-8 Markdown directly in `docs/decisions/`, `docs/specs/` or `docs/design/references/`.
 Start with YAML between `---` lines followed by a single-line `# Title`.
 Choose lowercase, hyphenated filenames and match the repository's path casing on every OS.
 
 | Field | Meaning |
 | --- | --- |
-| `status` | `proposed`, `accepted` or `superseded`. Use `accepted` only for confirmed rules. |
+| `status` | All records accept `proposed`, `accepted` and `superseded`. Only references allow `retired`. |
 | `date` | ISO date of the proposal or decision. Preserve the original decision date after replacement. |
 | `tags` | Nonempty list of concise domain and technical terms. Quote YAML booleans and numbers. |
+| `source` | Required for design references. A single-line title or URL, searchable with `--query`. |
 | `paths` | Optional list of project-relative files and directory prefixes. End directories with `/`. |
 | `superseded_by` | Required only on a superseded record. Give its direct successor's filename. |
 | `supersedes` | Optional list of directly replaced filenames in the same directory. |
 
 A path like `config/display/` covers files under that directory. Use literal paths without globs.
-Metadata-only search reads the header and title. Text search also considers the filename stem and body.
+Metadata-only search reads the header and title. Text search also considers the filename stem, source and body.
 A missing path is a warning because a feature may precede its files or outlive them.
-Search ranks accepted records first, then proposals, then superseded records.
+Search ranks accepted records before proposals and superseded records.
 Within a status, path matches take priority over general tags or text.
+
+## Design references
+
+Keep one stable filename per study. Link to that record from specs or design notes so a later
+review can recover the original evidence. Store lightweight, shareable previews under
+`docs/design/references/media/<slug>/` and link from the record with standard Markdown. Prefer a durable source
+link for large files. Record provenance and usage constraints separately from design approval.
+
+- `proposed` is a candidate. Use `--type reference --status accepted` for current direction.
+- For a replacement, follow the same two-way links as an ADR. Update current guidance to point
+  to the replacement. Preserve the old source and explain why the direction changed.
+- For a withdrawal without replacement, set `retired` and note why. Remove it from current guidance.
+- Search hides historical references unless explicitly filtered by `--status superseded` or
+  `--status retired`. Validation still checks them. ADR and spec searches retain their usual history.
+
+When the reference directory exists, validation also checks relative Markdown links in
+`docs/design/*.md` guides. Broken destinations fail validation. Links to historical references
+produce warnings so deliberate comparisons can retain them. Guides need no front matter.
 
 ## Replacing a decision
 
