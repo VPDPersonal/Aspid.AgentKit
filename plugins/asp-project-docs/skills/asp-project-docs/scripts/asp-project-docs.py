@@ -148,16 +148,17 @@ def local_links(markdown, body):
 def validate(docs, errors):
     markdown = MarkdownIt("commonmark")
     graph = TopologicalSorter()
-    root = Path.cwd()
+    # Windows may expose a short (8.3) path for the working directory.
+    root = Path.cwd().resolve()
     for path, doc in docs.items():
         for scope in doc.paths:
             target = Path(scope)
             if not (target.is_dir() if scope.endswith("/") else target.is_file()):
                 print(f"warning: {path.as_posix()}: missing path or wrong kind: {scope}", file=sys.stderr)
         for link in local_links(markdown, doc.body):
-            target = path.parent / link
             try:
-                valid = target.resolve().is_relative_to(root) and target.exists()
+                target = (root / path.parent / link).resolve(strict=True)
+                valid = target.is_relative_to(root)
             except (ValueError, OSError, RuntimeError):
                 valid = False
             if not valid:

@@ -110,6 +110,7 @@ class ProjectDocsTest(unittest.TestCase):
         )
         _, diagnostics = self.command("validate")
         self.assertIn("Assets/Future.asset", diagnostics)
+        self.assertNotIn("Render Settings", diagnostics)
 
     def test_validation_rejects_invalid_yaml_missing_fields_and_link_targets(self):
         for content in (
