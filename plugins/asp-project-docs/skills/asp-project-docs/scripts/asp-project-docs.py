@@ -2,7 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = ["PyYAML>=6.0.3,<7", "markdown-it-py>=3,<5"]
 # ///
-"""Find and check decisions, specs and design references in the current checkout."""
+"""Find and check decisions, specs, design guides and references in the current checkout."""
 
 import argparse
 import re
@@ -16,11 +16,9 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-FOLDERS = {
-    "adr": "docs/decisions",
-    "spec": "docs/specs",
-    "reference": "docs/design/references",
-}
+DESIGN = Path("docs/design")
+DIRECTION = DESIGN / "art-direction.md"
+KINDS = ("adr", "spec", "guide", "ddr", "reference")
 COMMON_STATUSES = ("accepted", "proposed", "superseded")
 STATUSES = (*COMMON_STATUSES, "retired")
 
@@ -94,9 +92,27 @@ def parse_metadata(header, kind):
     return data["status"], data["tags"], paths, replacement, previous, source
 
 
+def catalog():
+    for kind, folder in (("adr", "docs/decisions"), ("spec", "docs/specs")):
+        for path in sorted(Path(folder).glob("*.md")):
+            yield kind, path
+    for path in sorted(DESIGN.rglob("*.md")):
+        folders = path.relative_to(DESIGN).parts[:-1]
+        if "media" in folders:
+            continue
+        if "references" in folders:
+            yield "reference", path
+        elif folders and folders[0] == "decisions":
+            yield "ddr", path
+        else:
+            yield "guide", path
+
+
 def read_document(path, kind, full):
     with path.open(encoding="utf-8-sig") as stream:
         if stream.readline().rstrip() != "---":
+            if kind == "guide":
+                return None
             raise ValueError("missing YAML front matter")
         lines = []
         for line in stream:
@@ -110,6 +126,10 @@ def read_document(path, kind, full):
         if not title.startswith("# "):
             raise ValueError("expected a # title after front matter")
         return Document(path, kind, title[2:].strip(), *fields, stream.read() if full else "")
+
+
+def in_area(doc, area):
+    return doc.path.is_relative_to(DESIGN / area) or area.casefold() in {t.casefold() for t in doc.tags}
 
 
 def matches(doc, args):
@@ -135,8 +155,13 @@ def search(docs, args):
                 continue
         elif doc.kind == "reference" and doc.status in ("superseded", "retired"):
             continue
+        shared = args.area and doc.path == DIRECTION and doc.status == "accepted"
+        if args.area and not shared and not in_area(doc, args.area):
+            continue
         reasons = matches(doc, args)
-        if not reasons and (args.path or args.tags or args.query):
+        if shared:
+            reasons.append("shared direction")
+        elif not reasons and (args.path or args.tags or args.query):
             continue
         label = f"{doc.path.as_posix()} [{doc.status}] {doc.title}"
         if doc.replacement:
@@ -144,7 +169,7 @@ def search(docs, args):
         if reasons:
             label += " (" + ", ".join(reasons) + ")"
         by_path = any(reason.startswith("path=") for reason in reasons)
-        results.append((STATUSES.index(doc.status), not by_path, -len(reasons), label))
+        results.append((not shared, STATUSES.index(doc.status), not by_path, -len(reasons), label))
     for *_, label in sorted(results)[:args.limit]:
         print(label)
     if len(results) > args.limit:
@@ -161,7 +186,7 @@ def local_links(markdown, body):
                 yield unquote(url.path)
 
 
-def validate(docs, errors):
+def validate(docs, pages, errors):
     markdown = MarkdownIt("commonmark")
     graph = TopologicalSorter()
     # Windows may expose a short (8.3) path for the working directory.
@@ -175,24 +200,22 @@ def validate(docs, errors):
                 errors.append(f"{path.as_posix()}: invalid local link: {link}")
                 continue
             record = docs.get(target)
-            if guide and record and record.kind == "reference" and record.status in ("retired", "superseded"):
+            if guide and record and record.status in ("retired", "superseded"):
                 hint = f" -> {record.replacement}" if record.replacement else ""
-                print(f"warning: {path.as_posix()}: {record.status} reference: {link}{hint}", file=sys.stderr)
+                print(f"warning: {path.as_posix()}: {record.status} {record.kind}: {link}{hint}", file=sys.stderr)
 
-    references = Path(FOLDERS["reference"])
-    if references.is_dir():
-        for guide in sorted(references.parent.glob("*.md")):
-            try:
-                check_links(guide, guide.read_text(encoding="utf-8-sig"), guide=True)
-            except (OSError, ValueError) as exc:
-                errors.append(f"{guide.as_posix()}: {exc}")
+    for page in pages:
+        try:
+            check_links(page, page.read_text(encoding="utf-8-sig"), guide=True)
+        except (OSError, ValueError) as exc:
+            errors.append(f"{page.as_posix()}: {exc}")
 
     for path, doc in docs.items():
         for scope in doc.paths:
             target = Path(scope)
             if not (target.is_dir() if scope.endswith("/") else target.is_file()):
                 print(f"warning: {path.as_posix()}: missing path or wrong kind: {scope}", file=sys.stderr)
-        check_links(path, doc.body)
+        check_links(path, doc.body, guide=doc.kind == "guide" and doc.status == "accepted")
         if doc.replacement:
             successor = path.with_name(doc.replacement)
             graph.add(path, successor)
@@ -218,7 +241,9 @@ def main():
     find.add_argument("--path", action="append", default=[], type=relative_path,
                       help="project-relative file path (repeatable)")
     find.add_argument("--query", help="case-insensitive substring in name, title, tags, source or body")
-    find.add_argument("--type", choices=FOLDERS)
+    find.add_argument("--area", type=relative_path,
+                      help="design subtree or area tag, with accepted shared art direction")
+    find.add_argument("--type", choices=KINDS)
     find.add_argument("--status", choices=STATUSES,
                       help="include only this status (historical references are hidden by default)")
     find.add_argument("--limit", type=int, default=10)
@@ -226,31 +251,38 @@ def main():
     args = parser.parse_args()
     checking = args.command == "validate"
     if not checking:
+        if args.area:
+            args.area = args.area.rstrip("/")
         if args.limit < 1:
             parser.error("--limit must be positive")
         args.tags = {s.strip().casefold() for s in args.tags.split(",") if s.strip()}
 
-    docs, numbers, errors = {}, {}, []
-    for kind, directory in FOLDERS.items():
+    docs, numbers, pages, errors = {}, {}, [], []
+    for kind, path in catalog():
         if not checking and args.type and args.type != kind:
             continue
-        for path in sorted(Path(directory).glob("*.md")):
-            name = path.as_posix()
-            if not re.fullmatch(r"[\w-]+\.md", path.name):
-                errors.append(f"{name}: use letters, digits, underscores or hyphens in filenames")
-            if kind == "adr":
-                number, _, slug = path.stem.partition("-")
-                if not re.fullmatch("[0-9]{4}", number) or number == "0000" or not slug:
-                    errors.append(f"{name}: expected NNNN-<title>.md starting at 0001")
-                elif number in numbers:
-                    errors.append(f"{name}: duplicate ADR number {number} with {numbers[number]}")
-                numbers[number] = name
-            try:
-                docs[path] = read_document(path, kind, checking or bool(args.query))
-            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-                errors.append(f"{name}: {exc}")
+        name = path.as_posix()
+        try:
+            doc = read_document(path, kind, checking or bool(args.query))
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            errors.append(f"{name}: {exc}")
+            continue
+        if doc is None:
+            pages.append(path)
+            continue
+        docs[path] = doc
+        if not re.fullmatch(r"[\w-]+\.md", path.name):
+            errors.append(f"{name}: use letters, digits, underscores or hyphens in filenames")
+        if kind in ("adr", "ddr"):
+            number, _, slug = path.stem.partition("-")
+            key = kind, number
+            if not re.fullmatch("[0-9]{4}", number) or number == "0000" or not slug:
+                errors.append(f"{name}: expected NNNN-<title>.md starting at 0001")
+            elif key in numbers:
+                errors.append(f"{name}: duplicate {kind.upper()} number {number} with {numbers[key]}")
+            numbers[key] = name
     if checking:
-        validate(docs, errors)
+        validate(docs, pages, errors)
     else:
         search(docs, args)
     for error in errors:

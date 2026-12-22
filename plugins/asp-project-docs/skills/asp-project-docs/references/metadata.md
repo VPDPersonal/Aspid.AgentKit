@@ -1,6 +1,6 @@
 # Record format
 
-Use UTF-8 Markdown directly in `docs/decisions/`, `docs/specs/` or `docs/design/references/`.
+Use UTF-8 Markdown. Keep ADRs directly in `docs/decisions/` and specs in `docs/specs/`.
 Start with YAML between `---` lines followed by a single-line `# Title`.
 Choose lowercase, hyphenated filenames and match the repository's path casing on every OS.
 
@@ -20,11 +20,34 @@ A missing path is a warning because a feature may precede its files or outlive t
 Search ranks accepted records before proposals and superseded records.
 Within a status, path matches take priority over general tags or text.
 
+## Design areas
+
+The catalog walks `docs/design/` recursively. Area names come from directories. Use the same
+conventions for interface, character, environment and other topics, without special UI filenames.
+
+| Location under `docs/design/` | Role |
+| --- | --- |
+| `art-direction.md` | Shared guide for atmosphere, visual goals and constraints. |
+| `<area>/<topic>.md` | Guide with current rules, exceptions, examples and checks. Areas may nest. |
+| `decisions/NNNN-<title>.md` | Design decision record (DDR) explaining a significant tradeoff. |
+| `<area>/references/<slug>.md` | Study for one area. Keep shared studies in the root `references/`. |
+| `media/` at any depth | Supporting files. Excluded from the catalog. |
+
+Use the same metadata for guides and DDRs as for specs and ADRs. Plain Markdown pages without
+front matter, such as navigation READMEs, are link-checked but excluded from search. Each file
+under a reference or decision folder is a record. Keep replacement chains in one directory.
+
+`--area characters` selects the subtree plus records tagged `characters`, including shared references
+and technical decisions. Use `--area characters/faces` for a narrower scope. Tags, paths and query
+apply within that selection. The accepted shared direction comes first even when those terms miss.
+An explicit type or status still excludes it if incompatible. Use the area name as a tag on DDRs
+and shared records to make them discoverable from that area.
+
 ## Design references
 
 Keep one stable filename per study. Link to that record from specs or design notes so a later
 review can recover the original evidence. Store lightweight, shareable previews under
-`docs/design/references/media/<slug>/` and link from the record with standard Markdown. Prefer a durable source
+`media/<slug>/` next to the reference and link from the record with standard Markdown. Prefer a durable source
 link for large files. Record provenance and usage constraints separately from design approval.
 
 - `proposed` is a candidate. Use `--type reference --status accepted` for current direction.
@@ -34,9 +57,9 @@ link for large files. Record provenance and usage constraints separately from de
 - Search hides historical references unless explicitly filtered by `--status superseded` or
   `--status retired`. Validation still checks them. ADR and spec searches retain their usual history.
 
-When the reference directory exists, validation also checks relative Markdown links in
-`docs/design/*.md` guides. Broken destinations fail validation. Links to historical references
-produce warnings so deliberate comparisons can retain them. Guides need no front matter.
+Validation checks relative links in nested guides and navigation pages. Broken destinations fail
+validation. Links from current guides or navigation to historical records warn so deliberate
+comparisons can retain them.
 
 ## Replacing a decision
 
@@ -55,6 +78,6 @@ status: accepted
 supersedes: [0001-local.md]
 ```
 
-The validator checks both directions, cycles, ADR number uniqueness and relative Markdown file
+The validator checks both directions, cycles, ADR and DDR number uniqueness and relative Markdown file
 and image destinations within the project. External URLs and heading anchors are outside its scope.
 Exit 0 means success, including an empty search. Exit 1 reports document errors. Exit 2 means invalid arguments.

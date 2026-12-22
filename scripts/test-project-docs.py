@@ -47,14 +47,18 @@ class ProjectDocsTest(unittest.TestCase):
         return result.stdout, result.stdout + result.stderr
 
     def test_templates_validate_after_filling_in_the_date(self):
-        for kind, path in (("adr", ADR), ("spec", SPEC), ("reference", REFERENCE)):
+        templates = {
+            "adr": ADR, "spec": SPEC, "reference": REFERENCE,
+            "guide": "docs/design/characters/eyes.md",
+            "ddr": "docs/design/decisions/0001-expressions.md",
+        }
+        for kind, path in templates.items():
             template = CLI.parents[1] / "assets" / f"{kind}.md"
             self.write(path, template.read_text(encoding="utf-8").replace("YYYY-MM-DD", "2026-12-21"))
             self.command("validate")
         out, _ = self.command("search", "--status", "proposed")
-        self.assertIn(ADR, out)
-        self.assertIn(SPEC, out)
-        self.assertIn(REFERENCE, out)
+        for path in templates.values():
+            self.assertIn(path, out)
 
     def test_search_returns_metadata_for_query_tags_or_path(self):
         self.document(ADR, fields='paths: ["Assets/Render Settings/"]\n', crlf=True)
@@ -218,6 +222,80 @@ class ProjectDocsTest(unittest.TestCase):
                 _, diagnostics = self.command("validate", status=1)
                 self.assertIn(path, diagnostics)
                 (self.root / path).unlink()
+
+    def test_area_search_includes_shared_direction_and_matching_nested_guides(self):
+        direction = "docs/design/art-direction.md"
+        guide = "docs/design/characters/passengers/faces.md"
+        other = "docs/design/characters-extra/faces.md"
+        proposed = "docs/design/characters/hair.md"
+        self.document(direction, tags="[atmosphere]")
+        self.document(guide, tags="[faces]", body="Mixed expressions")
+        self.document(other, tags="[faces]")
+        self.document(proposed, status="proposed", tags="[hair]")
+        self.write("docs/design/characters/README.md", "# Index\n\n[Faces](passengers/faces.md)")
+        out, _ = self.command("search", "--area", "characters")
+        for path in (direction, guide, proposed):
+            self.assertIn(path, out)
+        self.assertNotIn(other, out)
+        self.assertNotIn("README.md", out)
+        self.assertTrue(out.startswith(direction))
+        out, _ = self.command("search", "--area", r"characters\passengers")
+        self.assertIn(guide, out)
+        self.assertNotIn(proposed, out)
+        self.command("search", "--area", "../other", status=2)
+        for criteria in (("--tags", "faces"), ("--query", "Mixed expressions"), ("--path", "Assets/Unused")):
+            with self.subTest(criteria=criteria):
+                out, _ = self.command("search", "--type", "guide", "--area", "characters", *criteria)
+                self.assertIn(direction, out)
+                self.assertNotIn(other, out)
+                if criteria[0] != "--path":
+                    self.assertIn(guide, out)
+        out, _ = self.command("search", "--area", "characters", "--status", "proposed")
+        self.assertIn(proposed, out)
+        self.assertNotIn(direction, out)
+        out, _ = self.command("search", "--area", "characters", "--type", "ddr")
+        self.assertNotIn(direction, out)
+
+    def test_ddr_numbers_are_unique_within_their_own_catalog(self):
+        decision = "docs/design/decisions/0001-faces.md"
+        self.document(ADR)
+        self.document(decision, tags="[characters]")
+        self.command("validate")
+        out, _ = self.command("search", "--type", "ddr", "--area", "characters")
+        self.assertIn(decision, out)
+        self.assertNotIn(ADR, out)
+        self.document("docs/design/decisions/0001-eyes.md")
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("duplicate", diagnostics.casefold())
+
+    def test_nested_reference_names_and_shared_reference_tags(self):
+        basename = "sample.md"
+        face = f"docs/design/characters/passengers/references/{basename}"
+        train = f"docs/design/environment/references/{basename}"
+        shared = f"docs/design/references/{basename}"
+        for path in (face, train, shared):
+            self.document(path, tags="[characters]" if path == shared else "[study]",
+                          fields="source: Photo\n")
+        self.write("docs/design/characters/passengers/references/media/notes.md", "Media notes")
+        self.command("validate")
+        out, _ = self.command("search", "--type", "reference", "--area", "characters")
+        self.assertIn(face, out)
+        self.assertIn(shared, out)
+        self.assertNotIn(train, out)
+        self.assertNotIn("media/notes.md", out)
+
+    def test_nested_guide_links_warn_for_history_and_fail_for_missing_targets(self):
+        guide = "docs/design/characters/passengers/faces.md"
+        reference = "docs/design/characters/passengers/references/photo.md"
+        self.document(reference, status="retired", fields="source: Photo\n")
+        self.document(guide, body="[Photo](references/photo.md)")
+        _, diagnostics = self.command("validate")
+        self.assertIn("warning", diagnostics)
+        self.assertIn(guide, diagnostics)
+        self.assertIn("retired", diagnostics)
+        self.write(guide, "# Faces\n\n[Missing](references/missing.md)")
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("missing.md", diagnostics)
 
     def test_supersession_requires_reciprocal_links_and_no_cycles(self):
         replacement = "docs/decisions/0002-new.md"

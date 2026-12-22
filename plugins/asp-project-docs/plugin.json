@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "asp-project-docs",
-  "version": "0.2.0",
-  "description": "Find, write, and validate architecture decisions, specs and design references.",
+  "version": "0.3.0",
+  "description": "Find and validate architecture decisions, specs, design guides, DDRs and visual references.",
   "license": "MIT"
 }
