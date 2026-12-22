@@ -141,6 +141,23 @@ class ProjectDocsTest(unittest.TestCase):
         _, diagnostics = self.command("validate", status=1)
         self.assertIn("no-longer.md", diagnostics)
 
+    def test_link_in_document_heading_is_validated(self):
+        self.document(SPEC)
+        spec = self.root / SPEC
+        spec.write_text(spec.read_text(encoding="utf-8").replace("# Посадка", "# [Title](missing.md)"),
+                        encoding="utf-8")
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("missing.md", diagnostics)
+
+    def test_link_spelling_is_portable_across_filesystems(self):
+        self.write("docs/design/media/Test File.png", "preview")
+        for link in ("media/test%20File.png", "Media/Test%20File.png"):
+            with self.subTest(link=link):
+                self.document(SPEC, body=f"![Preview](../design/{link})")
+                self.command("validate", status=1)
+        self.document(SPEC, body="![Preview](../design/media/Test%20File.png)")
+        self.command("validate")
+
     def test_validation_rejects_duplicate_decision_numbers(self):
         self.document(ADR)
         self.document("docs/decisions/0001-other.md")

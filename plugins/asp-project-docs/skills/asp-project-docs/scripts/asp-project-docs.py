@@ -9,6 +9,7 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import unquote, urlsplit
@@ -192,10 +193,28 @@ def validate(docs, pages, errors):
     # Windows may expose a short (8.3) path for the working directory.
     root = Path.cwd().resolve()
 
+    @lru_cache(maxsize=256)
+    def names(directory):
+        return {entry.name for entry in directory.iterdir()}
+
+    def resolve_link(path, link):
+        relative = path.parent / link
+        target = (root / relative).resolve(strict=True).relative_to(root)
+        # A case-insensitive checkout can resolve links that break on Linux.
+        directory = root
+        for part in relative.parts:
+            if part == "..":
+                directory = directory.parent
+            else:
+                if part not in names(directory):
+                    raise ValueError("link spelling does not match the checkout")
+                directory /= part
+        return target
+
     def check_links(path, body, *, guide=False):
         for link in local_links(markdown, body):
             try:
-                target = (root / path.parent / link).resolve(strict=True).relative_to(root)
+                target = resolve_link(path, link)
             except (ValueError, OSError, RuntimeError):
                 errors.append(f"{path.as_posix()}: invalid local link: {link}")
                 continue
@@ -215,7 +234,8 @@ def validate(docs, pages, errors):
             target = Path(scope)
             if not (target.is_dir() if scope.endswith("/") else target.is_file()):
                 print(f"warning: {path.as_posix()}: missing path or wrong kind: {scope}", file=sys.stderr)
-        check_links(path, doc.body, guide=doc.kind == "guide" and doc.status == "accepted")
+        check_links(path, f"# {doc.title}\n{doc.body}",
+                    guide=doc.kind == "guide" and doc.status == "accepted")
         if doc.replacement:
             successor = path.with_name(doc.replacement)
             graph.add(path, successor)
