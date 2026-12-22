@@ -177,7 +177,7 @@ def validate(docs, errors):
     except CycleError as exc:
         errors.append("replacement cycle: " + " -> ".join(p.as_posix() for p in exc.args[1]))
     if not errors:
-        print(f"Validated {len(docs)} documents.")
+        print(f"Validated {len(docs)} document{'' if len(docs) == 1 else 's'}.")
 
 
 def main():

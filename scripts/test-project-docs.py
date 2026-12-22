@@ -45,6 +45,15 @@ class ProjectDocsTest(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result.stdout, result.stdout + result.stderr
 
+    def test_templates_validate_after_filling_in_the_date(self):
+        for kind, path in (("adr", ADR), ("spec", SPEC)):
+            template = CLI.parents[1] / "assets" / f"{kind}.md"
+            self.write(path, template.read_text(encoding="utf-8").replace("YYYY-MM-DD", "2026-12-21"))
+            self.command("validate")
+        out, _ = self.command("search", "--status", "proposed")
+        self.assertIn(ADR, out)
+        self.assertIn(SPEC, out)
+
     def test_search_returns_metadata_for_query_tags_or_path(self):
         self.document(ADR, fields='paths: ["Assets/Render Settings/"]\n', crlf=True)
         self.document(SPEC, status="proposed", tags="[boarding]", body="УНИКАЛЬНОЕ правило входа")
