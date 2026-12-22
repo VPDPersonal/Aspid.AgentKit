@@ -111,7 +111,8 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 ## asp-project-docs
 
-Find architecture decision records (ADRs) and specs by tags, affected paths, or text.
+Find architecture decision records (ADRs), specs and design references by tag, path or text.
+Keep references in `docs/design/references/` and search by source without loading images.
 Check [metadata and replacement links](plugins/asp-project-docs/skills/asp-project-docs/references/metadata.md)
 locally before review.
 
@@ -125,6 +126,7 @@ Run the CLI with [uv](https://docs.astral.sh/uv/) on macOS, Windows, or Linux.
 
 ```sh
 uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --tags rendering
+uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --type reference --query "lighting"
 uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py validate
 ```
 

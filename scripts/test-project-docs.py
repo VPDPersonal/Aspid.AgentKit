@@ -12,6 +12,7 @@ CLI = (
 )
 ADR = "docs/decisions/0001-rendering.md"
 SPEC = "docs/specs/boarding.md"
+REFERENCE = "docs/design/references/carriage.md"
 
 
 class ProjectDocsTest(unittest.TestCase):
@@ -46,13 +47,14 @@ class ProjectDocsTest(unittest.TestCase):
         return result.stdout, result.stdout + result.stderr
 
     def test_templates_validate_after_filling_in_the_date(self):
-        for kind, path in (("adr", ADR), ("spec", SPEC)):
+        for kind, path in (("adr", ADR), ("spec", SPEC), ("reference", REFERENCE)):
             template = CLI.parents[1] / "assets" / f"{kind}.md"
             self.write(path, template.read_text(encoding="utf-8").replace("YYYY-MM-DD", "2026-12-21"))
             self.command("validate")
         out, _ = self.command("search", "--status", "proposed")
         self.assertIn(ADR, out)
         self.assertIn(SPEC, out)
+        self.assertIn(REFERENCE, out)
 
     def test_search_returns_metadata_for_query_tags_or_path(self):
         self.document(ADR, fields='paths: ["Assets/Render Settings/"]\n', crlf=True)
@@ -141,6 +143,81 @@ class ProjectDocsTest(unittest.TestCase):
         _, diagnostics = self.command("validate", status=1)
         self.assertIn("0001", diagnostics)
         self.assertIn("duplicate", diagnostics.casefold())
+
+    def test_reference_search_by_source_tag_and_path(self):
+        self.document(ADR)
+        self.document(
+            REFERENCE,
+            fields='source: Rail Museum\npaths: ["Assets/Train Interior/"]\n',
+        )
+        for args in (
+            ("--query", "rail museum"),
+            ("--tags", "rendering"),
+            ("--path", r"Assets\Train Interior\Carriage.prefab"),
+        ):
+            with self.subTest(args=args):
+                out, _ = self.command("search", "--type", "reference", *args)
+                self.assertIn(REFERENCE, out)
+                self.assertNotIn(ADR, out)
+
+    def test_reference_history_requires_explicit_status(self):
+        active, proposed, retired, replaced = (
+            f"docs/design/references/{name}.md"
+            for name in ("current", "candidate", "retired", "previous")
+        )
+        source = "source: Rail Museum\n"
+        self.document(active, fields=source + "supersedes: [previous.md]\n")
+        self.document(proposed, status="proposed", fields=source)
+        self.document(retired, status="retired", fields=source)
+        self.document(replaced, status="superseded", fields=source + "superseded_by: current.md\n")
+        self.command("validate")
+        for filters in ((), ("--type", "reference")):
+            out, _ = self.command("search", *filters)
+            for path in (active, proposed):
+                self.assertIn(path, out)
+            for path in (retired, replaced):
+                self.assertNotIn(path, out)
+        for status, path in (("retired", retired), ("superseded", replaced)):
+            out, _ = self.command("search", "--type", "reference", "--status", status)
+            self.assertIn(path, out)
+            self.assertNotIn(active, out)
+
+    def test_reference_validation_checks_source_and_local_images(self):
+        for fields in ("", "source: '  '\n", "source: [Rail Museum]\n"):
+            with self.subTest(fields=fields):
+                self.document(REFERENCE, fields=fields)
+                self.command("validate", status=1)
+        self.document(
+            REFERENCE, fields="source: https://example.com/archive\n",
+            body="![Carriage](media/carriage%20interior.png)",
+        )
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("carriage interior.png", diagnostics.replace("%20", " "))
+        self.write("docs/design/references/media/carriage interior.png", "fixture")
+        self.command("validate")
+
+    def test_design_guide_reports_stale_references_and_broken_links(self):
+        guide = "docs/design/lighting.md"
+        self.write(guide, "# Light\n\n[Sample](references/carriage.md)")
+        self.document(REFERENCE, fields="source: Station photo\n")
+        _, diagnostics = self.command("validate")
+        self.assertNotIn("warning", diagnostics)
+        self.document(REFERENCE, status="retired", fields="source: Station photo\n")
+        _, diagnostics = self.command("validate")
+        self.assertIn("warning", diagnostics)
+        self.assertIn(guide, diagnostics)
+        self.assertIn("retired", diagnostics)
+        self.write(guide, "[Missing](references/missing.md)")
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("missing.md", diagnostics)
+
+    def test_retired_status_is_invalid_for_adrs_and_specs(self):
+        for path in (ADR, SPEC):
+            with self.subTest(path=path):
+                self.document(path, status="retired")
+                _, diagnostics = self.command("validate", status=1)
+                self.assertIn(path, diagnostics)
+                (self.root / path).unlink()
 
     def test_supersession_requires_reciprocal_links_and_no_cycles(self):
         replacement = "docs/decisions/0002-new.md"
