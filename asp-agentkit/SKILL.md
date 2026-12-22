@@ -15,7 +15,7 @@ Select only the requested sets or recommend the smallest useful combination.
 - `git` covers Aspid branch, commit and PR conventions at the Git root.
 - `csharp` covers C# style and XML documentation. Keep its EditorConfig as a reference.
 - `readme` covers Aspid documentation conventions and link checks.
-- `project-docs` covers finding, writing and validating ADRs and specs.
+- `project-docs` covers finding, writing and validating ADRs, specs, design guides, DDRs and references.
 - `release` covers release verification and drafting announcements.
 
 Look for library-specific skills in the repository that provides the library.
