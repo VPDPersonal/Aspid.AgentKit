@@ -68,6 +68,21 @@ class ProjectDocsTest(unittest.TestCase):
         out, _ = self.command("search", "--type", "architecture")
         self.assertIn(page, out)
 
+    def test_discovery_does_not_depend_on_root_architecture_links(self):
+        page = "docs/architecture/rendering/shadows.md"
+        self.write("src/shadows.py", "")
+        self.write(page, "---\ntags: [shadows]\npaths: [src/shadows.py]\n---\n# Shadow budget\n")
+        self.document(ADR, fields="paths: [src/]\n")
+        self.command("validate")
+        before, _ = self.command("search", "--path", "src/shadows.py")
+        self.assertIn(page, before)
+        self.assertIn(ADR, before)
+
+        self.write("ARCHITECTURE.md", "# Principles\n\nKeep the renderer portable.\n")
+        self.command("validate")
+        after, _ = self.command("search", "--path", "src/shadows.py")
+        self.assertEqual(before, after)
+
     def test_architecture_search_and_status_filters(self):
         page = "docs/architecture/carriage/lighting.md"
         self.write(page, "---\ntags: [lighting]\npaths: [Assets/Lighting/]\n"

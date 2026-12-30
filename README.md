@@ -113,9 +113,9 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 Use [Code First](plugins/asp-project-docs/skills/asp-project-docs/SKILL.md#code-first)
 to document intent, tradeoffs and risks that are hard to infer from the source.
-Keep `ARCHITECTURE.md` a short index. Search `docs/architecture/` for constraints and workarounds
-alongside decisions (ADRs), specs, design guides, design decisions (DDRs) and visual references.
-Architecture notes have no approval status.
+The CLI discovers notes in `docs/architecture/` alongside decisions (ADRs), specs, design guides,
+design decisions (DDRs) and visual references. Architecture notes have no approval status.
+A root `ARCHITECTURE.md` is optional and can describe project-wide principles.
 Search by area to see shared art direction alongside a topic's guides and references.
 Keep cross-topic references in `docs/design/references/` and link them from multiple guides.
 Check [metadata and replacement links](plugins/asp-project-docs/skills/asp-project-docs/references/metadata.md)

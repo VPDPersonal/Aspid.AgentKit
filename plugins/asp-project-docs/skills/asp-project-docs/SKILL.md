@@ -49,10 +49,11 @@ uv run "<skill>/scripts/asp-project-docs.py" search --type reference --tags ligh
 
 ## Maintain records
 
-- Keep `ARCHITECTURE.md` a short index of constraints and decisions. Use
-  [architecture notes](assets/architecture.md) under `docs/architecture/` for risks that
+- Use [architecture notes](assets/architecture.md) under `docs/architecture/` for risks that
   are easy to miss across boundaries. Describe the trigger, impact and prevention.
   Remove warnings when their cause is gone.
+- A root `ARCHITECTURE.md` is optional. Reserve it for principles that apply across the project.
+  The CLI discovers notes and decisions automatically. No manual index is needed.
 - For a cross-system or hard-to-reverse choice, record one ADR in
   `docs/decisions/NNNN-<title>.md` using the [ADR template](assets/adr.md).
   Take the next four-digit number starting at 0001. Preserve earlier rationale when superseding.

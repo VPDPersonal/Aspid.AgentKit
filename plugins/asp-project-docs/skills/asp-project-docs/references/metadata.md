@@ -22,8 +22,8 @@ Within each group, path matches take priority over general tags or text.
 
 ## Current architecture
 
-Link from the root `ARCHITECTURE.md` to focused pages under `docs/architecture/`.
-Search walks this directory recursively. Use `--type architecture` to limit results to these pages.
+Search walks `docs/architecture/` recursively and reads the metadata of each note.
+Use `--type architecture` to limit results to these pages.
 Each page needs a title and `tags`. Include `paths` for the source files and directories it covers.
 Omit `status`, `supersedes` and `superseded_by`. Any `--status` filter excludes architecture.
 
@@ -31,9 +31,10 @@ Apply [Code First](../SKILL.md#code-first) when deciding whether a note is usefu
 Update it in place when the risk or mitigation changes. Link to the relevant ADR or spec
 for the decision or intended behavior.
 
-When `docs/architecture/` exists, validation also checks local links in the root
-`ARCHITECTURE.md` if present. Navigation files named `README.md` without YAML in this tree
-are link-checked and excluded from search. Other pages require front matter.
+The optional root `ARCHITECTURE.md` has no effect on discovery. If both that file and
+`docs/architecture/` exist, validation also checks the file's local links.
+Within the directory, `README.md` files without YAML are link-checked and excluded from search.
+Other pages require front matter.
 
 ## Design areas
 
