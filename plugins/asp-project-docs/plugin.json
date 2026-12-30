@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "asp-project-docs",
-  "version": "0.4.0",
-  "description": "Find and validate current architecture, ADRs, specs, design guides, DDRs and visual references.",
+  "version": "0.4.1",
+  "description": "Find, review and validate architecture notes, decisions, specs and design guidance with Code First.",
   "license": "MIT"
 }

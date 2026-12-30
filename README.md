@@ -111,9 +111,11 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 ## asp-project-docs
 
-Find current architecture, decisions (ADRs), specs, design guides, design decisions (DDRs)
-and visual references. Keep a short system map in `ARCHITECTURE.md` and implementation details
-in `docs/architecture/`. These pages track the code and have no approval status.
+Use [Code First](plugins/asp-project-docs/skills/asp-project-docs/SKILL.md#code-first)
+to document intent, tradeoffs and risks that are hard to infer from the source.
+Keep `ARCHITECTURE.md` a short index. Search `docs/architecture/` for constraints and workarounds
+alongside decisions (ADRs), specs, design guides, design decisions (DDRs) and visual references.
+Architecture notes have no approval status.
 Search by area to see shared art direction alongside a topic's guides and references.
 Keep cross-topic references in `docs/design/references/` and link them from multiple guides.
 Check [metadata and replacement links](plugins/asp-project-docs/skills/asp-project-docs/references/metadata.md)

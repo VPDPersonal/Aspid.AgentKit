@@ -2,14 +2,16 @@
 tags: [subsystem, topic]
 ---
 
-# System name
+# Constraint or failure mode
 
-What does the system own? Link to its entry points, related decisions and behavior specs.
+Which change can break an assumption that is easy to miss in the source?
+What fails, and how would someone notice?
 
-## How it works
+## Prevention
 
-Trace the main flow across components. Explain constraints that are easy to miss in the code.
+What must stay true across the affected systems? Link to the source or decision
+that explains the constraint. For a workaround, say when it can be removed.
 
 ## Verification
 
-Which checks or tests show that the system still works after a change?
+Link to a regression test or describe the smallest check that exposes the failure.

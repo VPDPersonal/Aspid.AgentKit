@@ -27,9 +27,9 @@ Search walks this directory recursively. Use `--type architecture` to limit resu
 Each page needs a title and `tags`. Include `paths` for the source files and directories it covers.
 Omit `status`, `supersedes` and `superseded_by`. Any `--status` filter excludes architecture.
 
-Describe what the system does today, its dependencies and how to verify it.
-Update the page in place as code changes. Keep the reasons for significant choices in ADRs
-and observable behavior in specs. Link to those records to avoid duplicating rules.
+Apply [Code First](../SKILL.md#code-first) when deciding whether a note is useful.
+Update it in place when the risk or mitigation changes. Link to the relevant ADR or spec
+for the decision or intended behavior.
 
 When `docs/architecture/` exists, validation also checks local links in the root
 `ARCHITECTURE.md` if present. Navigation files named `README.md` without YAML in this tree
