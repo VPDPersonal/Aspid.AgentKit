@@ -35,7 +35,7 @@
     {
       "name": "asp-project-docs",
       "source": "./plugins/asp-project-docs",
-      "description": "Find and validate architecture decisions, specs, design guides, DDRs and visual references.",
+      "description": "Find, review and validate architecture notes, decisions, specs and design guidance with Code First.",
       "category": "development"
     }
   ]

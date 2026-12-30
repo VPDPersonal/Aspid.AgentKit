@@ -1,7 +1,7 @@
 {
   "name": "asp-project-docs",
-  "version": "0.3.0",
-  "description": "Find and validate architecture decisions, specs, design guides, DDRs and visual references.",
+  "version": "0.4.2",
+  "description": "Find, review and validate architecture notes, decisions, specs and design guidance with Code First.",
   "license": "MIT",
   "author": {
     "name": "Vladislav Panin"
