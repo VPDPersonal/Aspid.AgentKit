@@ -35,7 +35,7 @@
     {
       "name": "asp-project-docs",
       "source": "./plugins/asp-project-docs",
-      "description": "Find and validate architecture decisions, specs, design guides, DDRs and visual references.",
+      "description": "Find and validate current architecture, ADRs, specs, design guides, DDRs and visual references.",
       "category": "development"
     }
   ]

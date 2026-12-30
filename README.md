@@ -111,7 +111,9 @@ and Claude metadata in `.claude-plugin/plugin.json`. Register only general sets.
 
 ## asp-project-docs
 
-Find architecture decisions (ADRs), specs, design guides, design decisions (DDRs) and visual references.
+Find current architecture, decisions (ADRs), specs, design guides, design decisions (DDRs)
+and visual references. Keep a short system map in `ARCHITECTURE.md` and implementation details
+in `docs/architecture/`. These pages track the code and have no approval status.
 Search by area to see shared art direction alongside a topic's guides and references.
 Keep cross-topic references in `docs/design/references/` and link them from multiple guides.
 Check [metadata and replacement links](plugins/asp-project-docs/skills/asp-project-docs/references/metadata.md)
@@ -127,6 +129,7 @@ Run the CLI with [uv](https://docs.astral.sh/uv/) on macOS, Windows, or Linux.
 
 ```sh
 uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --tags rendering
+uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --type architecture --path src/rendering/
 uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py search --area lighting --status accepted
 uv run .agents/skills/asp-project-docs/scripts/asp-project-docs.py validate
 ```

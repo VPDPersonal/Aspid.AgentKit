@@ -1,7 +1,7 @@
 {
   "name": "asp-project-docs",
-  "version": "0.3.0",
-  "description": "Find and validate architecture decisions, specs, design guides, DDRs and visual references.",
+  "version": "0.4.0",
+  "description": "Find and validate current architecture, ADRs, specs, design guides, DDRs and visual references.",
   "license": "MIT",
   "author": {
     "name": "Vladislav Panin"

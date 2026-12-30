@@ -2,7 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = ["PyYAML>=6.0.3,<7", "markdown-it-py>=3,<5"]
 # ///
-"""Find and check decisions, specs, design guides and references in the current checkout."""
+"""Find and check architecture, decisions, specs and design in the current checkout."""
 
 import argparse
 import re
@@ -12,14 +12,16 @@ from datetime import date
 from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Optional
 from urllib.parse import unquote, urlsplit
 
 import yaml
 from markdown_it import MarkdownIt
 
+ARCHITECTURE = Path("docs/architecture")
 DESIGN = Path("docs/design")
 DIRECTION = DESIGN / "art-direction.md"
-KINDS = ("adr", "spec", "guide", "ddr", "reference")
+KINDS = ("architecture", "adr", "spec", "guide", "ddr", "reference")
 COMMON_STATUSES = ("accepted", "proposed", "superseded")
 STATUSES = (*COMMON_STATUSES, "retired")
 
@@ -53,7 +55,7 @@ class Document:
     path: Path
     kind: str
     title: str
-    status: str
+    status: Optional[str]
     tags: list[str]
     paths: list[str]
     replacement: str
@@ -66,6 +68,21 @@ def parse_metadata(header, kind):
     data = yaml.load(header, Loader=MetadataLoader)
     if not isinstance(data, dict):
         raise TypeError("expected YAML metadata")
+    if kind != "architecture" or "date" in data:
+        stamp = str(data.get("date"))
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp):
+            raise ValueError("date must be YYYY-MM-DD")
+        date.fromisoformat(stamp)
+    tags = strings(data, "tags")
+    if not tags:
+        raise ValueError("tags must contain at least one term")
+    paths = [relative_path(p) for p in strings(data, "paths")]
+    if kind == "architecture":
+        for key in ("status", "supersedes", "superseded_by"):
+            if key in data:
+                raise ValueError(f"architecture pages cannot have {key}")
+        return None, tags, paths, "", [], ""
+
     statuses = STATUSES if kind == "reference" else COMMON_STATUSES
     if data.get("status") not in statuses:
         raise ValueError(f"status must be one of {', '.join(statuses)}")
@@ -74,13 +91,6 @@ def parse_metadata(header, kind):
         source = data.get("source")
         if not isinstance(source, str) or not source.strip() or not source.isprintable():
             raise ValueError("source must be a nonempty title or URL")
-    stamp = str(data.get("date"))
-    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp):
-        raise ValueError("date must be YYYY-MM-DD")
-    date.fromisoformat(stamp)
-    if not strings(data, "tags"):
-        raise ValueError("tags must contain at least one term")
-    paths = [relative_path(p) for p in strings(data, "paths")]
     previous = strings(data, "supersedes")
     replacement = data.get("superseded_by", "")
     if (data["status"] == "superseded") != ("superseded_by" in data):
@@ -90,10 +100,12 @@ def parse_metadata(header, kind):
     for name in previous + ([replacement] if "superseded_by" in data else []):
         if not isinstance(name, str) or not re.fullmatch(r"[\w-]+\.md", name):
             raise ValueError("replacement links must be Markdown filenames in the same directory")
-    return data["status"], data["tags"], paths, replacement, previous, source
+    return data["status"], tags, paths, replacement, previous, source
 
 
 def catalog():
+    for path in sorted(ARCHITECTURE.rglob("*.md")):
+        yield "architecture", path
     for kind, folder in (("adr", "docs/decisions"), ("spec", "docs/specs")):
         for path in sorted(Path(folder).glob("*.md")):
             yield kind, path
@@ -112,7 +124,7 @@ def catalog():
 def read_document(path, kind, full):
     with path.open(encoding="utf-8-sig") as stream:
         if stream.readline().rstrip() != "---":
-            if kind == "guide":
+            if kind == "guide" or (kind == "architecture" and path.name == "README.md"):
                 return None
             raise ValueError("missing YAML front matter")
         lines = []
@@ -164,13 +176,14 @@ def search(docs, args):
             reasons.append("shared direction")
         elif not reasons and (args.path or args.tags or args.query):
             continue
-        label = f"{doc.path.as_posix()} [{doc.status}] {doc.title}"
+        label = f"{doc.path.as_posix()} [{doc.status or doc.kind}] {doc.title}"
         if doc.replacement:
             label += f" -> {doc.replacement}"
         if reasons:
             label += " (" + ", ".join(reasons) + ")"
         by_path = any(reason.startswith("path=") for reason in reasons)
-        results.append((not shared, STATUSES.index(doc.status), not by_path, -len(reasons), label))
+        rank = STATUSES.index(doc.status) if doc.status else 0
+        results.append((not shared, rank, not by_path, -len(reasons), label))
     for *_, label in sorted(results)[:args.limit]:
         print(label)
     if len(results) > args.limit:
@@ -210,7 +223,7 @@ def validate(docs, pages, errors):
                 directory /= part
         return target
 
-    def check_links(path, body, *, guide=False):
+    def check_links(path, body, *, warn_history=False):
         for link in local_links(markdown, body):
             try:
                 target = resolve_exact(path.parent / link)
@@ -218,13 +231,13 @@ def validate(docs, pages, errors):
                 errors.append(f"{path.as_posix()}: invalid local link: {link}")
                 continue
             record = docs.get(target)
-            if guide and record and record.status in ("retired", "superseded"):
+            if warn_history and record and record.status in ("retired", "superseded"):
                 hint = f" -> {record.replacement}" if record.replacement else ""
                 print(f"warning: {path.as_posix()}: {record.status} {record.kind}: {link}{hint}", file=sys.stderr)
 
     for page in pages:
         try:
-            check_links(page, page.read_text(encoding="utf-8-sig"), guide=True)
+            check_links(page, page.read_text(encoding="utf-8-sig"), warn_history=True)
         except (OSError, ValueError) as exc:
             errors.append(f"{page.as_posix()}: {exc}")
 
@@ -237,8 +250,8 @@ def validate(docs, pages, errors):
                 valid = False
             if not valid:
                 print(f"warning: {path.as_posix()}: check path, case and kind: {scope}", file=sys.stderr)
-        check_links(path, f"# {doc.title}\n{doc.body}",
-                    guide=doc.kind == "guide" and doc.status == "accepted")
+        current = doc.kind == "architecture" or (doc.kind == "guide" and doc.status == "accepted")
+        check_links(path, f"# {doc.title}\n{doc.body}", warn_history=current)
         if doc.replacement:
             successor = path.with_name(doc.replacement)
             graph.add(path, successor)
@@ -268,7 +281,7 @@ def main():
                       help="design subtree or area tag, with accepted shared art direction")
     find.add_argument("--type", choices=KINDS)
     find.add_argument("--status", choices=STATUSES,
-                      help="include only this status (historical references are hidden by default)")
+                      help="include only this status (excludes architecture pages)")
     find.add_argument("--limit", type=int, default=10)
     commands.add_parser("validate", help="check metadata, links and replacement chains")
     args = parser.parse_args()
@@ -305,6 +318,9 @@ def main():
                 errors.append(f"{name}: duplicate {kind.upper()} number {number} with {numbers[key]}")
             numbers[key] = name
     if checking:
+        overview = Path("ARCHITECTURE.md")
+        if ARCHITECTURE.is_dir() and overview.is_file():
+            pages.append(overview)
         validate(docs, pages, errors)
     else:
         search(docs, args)

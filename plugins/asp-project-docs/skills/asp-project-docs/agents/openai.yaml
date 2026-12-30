@@ -1,4 +1,4 @@
 interface:
   display_name: "Project Docs"
-  short_description: "Search and check decisions, specs, guides and references"
-  default_prompt: "Use $asp-project-docs to find the decisions, specs and design guidance relevant to this change."
+  short_description: "Search and check architecture, decisions, specs and design"
+  default_prompt: "Use $asp-project-docs to find the architecture, decisions, specs and design guidance relevant to this change."

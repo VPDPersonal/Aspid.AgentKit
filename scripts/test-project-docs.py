@@ -60,6 +60,87 @@ class ProjectDocsTest(unittest.TestCase):
         for path in templates.values():
             self.assertIn(path, out)
 
+    def test_architecture_template_validates_without_substitutions(self):
+        template = CLI.parents[1] / "assets/architecture.md"
+        page = "docs/architecture/carriage.md"
+        self.write(page, template.read_text(encoding="utf-8"))
+        self.command("validate")
+        out, _ = self.command("search", "--type", "architecture")
+        self.assertIn(page, out)
+
+    def test_architecture_search_and_status_filters(self):
+        page = "docs/architecture/carriage/lighting.md"
+        self.write(page, "---\ntags: [lighting]\npaths: [Assets/Lighting/]\n"
+                         "---\n# Lighting\n\nCeiling fixtures update at runtime.\n")
+        self.document(ADR, tags="[lighting]")
+        self.document(SPEC, tags="[lighting]", status="proposed")
+        for criteria in ((), ("--tags", "lighting"),
+                         ("--path", "Assets/Lighting/Fixture.asset"), ("--query", "ceiling fixtures")):
+            with self.subTest(criteria=criteria):
+                out, _ = self.command("search", *criteria)
+                self.assertIn(f"{page} [architecture] Lighting", out)
+        out, _ = self.command("search", "--type", "architecture")
+        self.assertIn(page, out)
+        self.assertNotIn(ADR, out)
+        self.assertNotIn(SPEC, out)
+        out, _ = self.command("search", "--tags", "lighting", "--path", "Assets/Lighting/Fixture.asset",
+                              "--limit", "1")
+        self.assertIn(page, out)
+        for status, record in (("accepted", ADR), ("proposed", SPEC)):
+            with self.subTest(status=status):
+                out, _ = self.command("search", "--status", status)
+                self.assertIn(record, out)
+                self.assertNotIn(page, out)
+
+    def test_architecture_validation_checks_metadata_paths_and_links(self):
+        page = "docs/architecture/carriage/lighting.md"
+        index = "docs/architecture/README.md"
+        self.write("ARCHITECTURE.md", "# Architecture\n\n[Lighting](docs/architecture/carriage/lighting.md)\n")
+        self.write(index, "# Index\n\n[Lighting](carriage/lighting.md)\n")
+        self.write("Assets/Lighting/Fixture.asset", "")
+        metadata = "---\ntags: [lighting]\npaths: [Assets/Lighting/, Assets/Old.asset]\n"
+        body = "---\n# Lighting\n\n[Fixture](../../../Assets/Lighting/Fixture.asset)\n"
+        self.write(page, metadata + body)
+        _, diagnostics = self.command("validate")
+        self.assertIn("Assets/Old.asset", diagnostics)
+        self.assertNotIn("Assets/Lighting/", diagnostics)
+        out, _ = self.command("search")
+        self.assertNotIn(index, out)
+        self.assertNotIn("ARCHITECTURE.md", out)
+
+        for field in ("status: accepted", "supersedes: [old.md]", "superseded_by: new.md", "date: invalid"):
+            with self.subTest(field=field):
+                self.write(page, metadata + field + "\n" + body)
+                _, diagnostics = self.command("validate", status=1)
+                self.assertIn(page, diagnostics)
+                self.assertIn(field.split(":")[0], diagnostics)
+
+        self.write(page, "---\npaths: [Assets/Lighting/]\n" + body)
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("tags", diagnostics)
+
+        self.write(page, metadata + body + "\n[Missing](missing-detail.md)\n")
+        self.write(index, "# Index\n\n[Missing](missing-index.md)\n")
+        self.write("ARCHITECTURE.md", "# Architecture\n\n[Missing](docs/architecture/missing-root.md)\n")
+        _, diagnostics = self.command("validate", status=1)
+        for missing in ("missing-detail.md", "missing-index.md", "missing-root.md"):
+            self.assertIn(missing, diagnostics)
+
+    def test_architecture_checks_are_opt_in_and_flag_stale_links(self):
+        self.write("ARCHITECTURE.md", "# Map\n\n[Lighting](lighting.md)")
+        self.command("validate")
+        self.write("ARCHITECTURE.md", "# Map\n\n[Lighting](docs/architecture/lighting.md)")
+        page = "docs/architecture/lighting.md"
+        self.write(page, "# Lighting")
+        _, diagnostics = self.command("validate", status=1)
+        self.assertIn("missing YAML", diagnostics)
+        self.document(REFERENCE, status="retired", fields="source: Photo\n")
+        self.write(page, "---\ndate: 2026-12-21\ntags: [lighting]\n---\n# Lighting\n"
+                         "[Photo](../design/references/carriage.md)")
+        _, diagnostics = self.command("validate")
+        self.assertIn(page, diagnostics)
+        self.assertIn("retired", diagnostics)
+
     def test_search_returns_metadata_for_query_tags_or_path(self):
         self.document(ADR, fields='paths: ["Assets/Render Settings/"]\n', crlf=True)
         self.document(SPEC, status="proposed", tags="[boarding]", body="УНИКАЛЬНОЕ правило входа")

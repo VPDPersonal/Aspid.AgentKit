@@ -6,8 +6,8 @@ Choose lowercase, hyphenated filenames and match the repository's path casing on
 
 | Field | Meaning |
 | --- | --- |
-| `status` | All records accept `proposed`, `accepted` and `superseded`. Only references allow `retired`. |
-| `date` | ISO date of the proposal or decision. Preserve the original decision date after replacement. |
+| `status` | Omit on architecture pages. Other records require `proposed`, `accepted` or `superseded`. Only references allow `retired`. |
+| `date` | ISO date of the proposal or decision. Optional on architecture pages. Preserve the original decision date after replacement. |
 | `tags` | Nonempty list of concise domain and technical terms. Quote YAML booleans and numbers. |
 | `source` | Required for design references. A single-line title or URL, searchable with `--query`. |
 | `paths` | Optional list of project-relative files and directory prefixes. End directories with `/`. |
@@ -17,8 +17,23 @@ Choose lowercase, hyphenated filenames and match the repository's path casing on
 A path like `config/display/` covers files under that directory. Use literal paths without globs.
 Metadata-only search reads the header and title. Text search also considers the filename stem, source and body.
 Missing paths, wrong casing and file/directory mismatches warn because a feature may outlive its files.
-Search ranks accepted records before proposals and superseded records.
-Within a status, path matches take priority over general tags or text.
+Search ranks current architecture and accepted records ahead of proposals and superseded records.
+Within each group, path matches take priority over general tags or text.
+
+## Current architecture
+
+Link from the root `ARCHITECTURE.md` to focused pages under `docs/architecture/`.
+Search walks this directory recursively. Use `--type architecture` to limit results to these pages.
+Each page needs a title and `tags`. Include `paths` for the source files and directories it covers.
+Omit `status`, `supersedes` and `superseded_by`. Any `--status` filter excludes architecture.
+
+Describe what the system does today, its dependencies and how to verify it.
+Update the page in place as code changes. Keep the reasons for significant choices in ADRs
+and observable behavior in specs. Link to those records to avoid duplicating rules.
+
+When `docs/architecture/` exists, validation also checks local links in the root
+`ARCHITECTURE.md` if present. Navigation files named `README.md` without YAML in this tree
+are link-checked and excluded from search. Other pages require front matter.
 
 ## Design areas
 
